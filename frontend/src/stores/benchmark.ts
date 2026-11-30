@@ -1,8 +1,7 @@
-
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 
-import { benchmarkApi } from '../services/api'
+import { benchmarkApi, ApiError } from '../services/api'
 
 import type {
   Benchmark,
@@ -14,15 +13,22 @@ export const useBenchmarkStore = defineStore(
   () => {
     const activeBenchmark = ref<Benchmark | null>(null)
     const pendingBenchmark = ref<Benchmark | null>(null)
+
     const elapsed = ref(0)
     const recording = ref(false)
     const loading = ref(false)
+    const syncing = ref(false)
     const synchronized = ref(false)
-    const error = ref<string | null>(null)
+
+    const connectionError = ref<string | null>(null)
+    const operationError = ref<string | null>(null)
 
     let pollingTimer: ReturnType<typeof setTimeout> | null = null
     let polling = false
-    let syncing = false
+
+    const error = computed(() =>
+      connectionError.value ?? operationError.value,
+    )
 
     const formattedElapsed = computed(() => {
       const seconds = Math.floor(elapsed.value)
@@ -36,62 +42,122 @@ export const useBenchmarkStore = defineStore(
         .join(':')
     })
 
-    function setError(err: unknown) {
-      error.value = err instanceof Error
+    const canStart = computed(() =>
+      synchronized.value &&
+      !recording.value &&
+      !loading.value &&
+      !syncing.value,
+    )
+
+    const canStop = computed(() =>
+      synchronized.value &&
+      recording.value &&
+      !!activeBenchmark.value &&
+      !loading.value &&
+      !syncing.value,
+    )
+
+    function isConnectionError(err: unknown): boolean {
+      return (
+        err instanceof TypeError ||
+        (
+          err instanceof ApiError &&
+          [502, 503, 504].includes(err.status)
+        )
+      )
+    }
+
+    function setConnectionError(err: unknown) {
+      synchronized.value = false
+
+      connectionError.value = isConnectionError(err)
+        ? 'Backend connection lost. Waiting for reconnection...'
+        : err instanceof Error
+          ? err.message
+          : 'Unable to synchronize benchmark state'
+    }
+
+    function setOperationError(err: unknown) {
+      if (isConnectionError(err)) {
+        setConnectionError(err)
+        return
+      }
+
+      operationError.value = err instanceof Error
         ? err.message
         : 'An unexpected error occurred'
     }
 
-    async function syncActive() {
-      if (syncing || loading.value) return
+    function clearError() {
+      operationError.value = null
+    }
 
-      syncing = true
+    async function syncActive() {
+      if (syncing.value || loading.value) return
+
+      syncing.value = true
 
       try {
         const active = await benchmarkApi.active()
 
+        let current: Benchmark | null = null
+
+        if (active.recording && active.benchmark_id) {
+          current =
+            activeBenchmark.value?.id === active.benchmark_id
+              ? activeBenchmark.value
+              : await benchmarkApi.get(active.benchmark_id)
+        }
+
+        if (pendingBenchmark.value) {
+          if (
+            pendingBenchmark.value.id === active.benchmark_id
+          ) {
+            pendingBenchmark.value = null
+          } else {
+            try {
+              const pending = await benchmarkApi.get(
+                pendingBenchmark.value.id,
+              )
+
+              pendingBenchmark.value =
+                pending.status === 'pending'
+                  ? pending
+                  : null
+
+            } catch (err) {
+              if (
+                err instanceof ApiError &&
+                err.status === 404
+              ) {
+                pendingBenchmark.value = null
+              } else {
+                throw err
+              }
+            }
+          }
+        }
+
+        activeBenchmark.value = current
         recording.value = active.recording
         elapsed.value = active.elapsed
 
-        if (active.recording && active.benchmark_id) {
-          if (
-            activeBenchmark.value?.id !== active.benchmark_id
-          ) {
-            activeBenchmark.value = await benchmarkApi.get(
-              active.benchmark_id,
-            )
-          }
-
-          if (
-            pendingBenchmark.value?.id === active.benchmark_id
-          ) {
-            pendingBenchmark.value = null
-          }
-        } else {
-          activeBenchmark.value = null
-        }
-
         synchronized.value = true
+        connectionError.value = null
 
       } catch (err) {
-        synchronized.value = false
-        setError(err)
+        setConnectionError(err)
 
       } finally {
-        syncing = false
+        syncing.value = false
       }
     }
 
     async function startBenchmark(data: BenchmarkCreate) {
-      if (
-        recording.value ||
-        loading.value ||
-        syncing ||
-        !synchronized.value
-      ) return
+      if (!canStart.value) return
 
       loading.value = true
-      error.value = null
+      clearError()
 
       try {
         const benchmark =
@@ -109,7 +175,7 @@ export const useBenchmarkStore = defineStore(
         recording.value = true
 
       } catch (err) {
-        setError(err)
+        setOperationError(err)
 
       } finally {
         loading.value = false
@@ -118,14 +184,12 @@ export const useBenchmarkStore = defineStore(
     }
 
     async function stopBenchmark() {
-      if (
-        !activeBenchmark.value ||
-        loading.value ||
-        syncing
-      ) return null
+      if (!canStop.value || !activeBenchmark.value) {
+        return null
+      }
 
       loading.value = true
-      error.value = null
+      clearError()
 
       try {
         const benchmark = await benchmarkApi.stop(
@@ -139,7 +203,7 @@ export const useBenchmarkStore = defineStore(
         return benchmark
 
       } catch (err) {
-        setError(err)
+        setOperationError(err)
         return null
 
       } finally {
@@ -180,9 +244,15 @@ export const useBenchmarkStore = defineStore(
       elapsed,
       recording,
       loading,
+      syncing,
       synchronized,
+      connectionError,
+      operationError,
       error,
       formattedElapsed,
+      canStart,
+      canStop,
+      clearError,
       startBenchmark,
       stopBenchmark,
       startPolling,

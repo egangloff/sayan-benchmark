@@ -14,6 +14,8 @@ from routers.benchmark import router as benchmark_router
 from services.recorder import BenchmarkRecorder
 from database.connection import engine
 
+from routers.workstation import router as workstation_router
+
 async def collect_metrics(app):
     while True:
         sampled_monotonic = time.monotonic()
@@ -67,6 +69,7 @@ app = FastAPI(
 )
 
 app.include_router(benchmark_router)
+app.include_router(workstation_router)
 
 @app.get("/api/health")
 async def health():

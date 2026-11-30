@@ -1,6 +1,6 @@
 
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, watch } from 'vue'
 
 import AppHeader from './components/AppHeader.vue'
 import AppFooter from './components/AppFooter.vue'
@@ -8,18 +8,31 @@ import AppFooter from './components/AppFooter.vue'
 import { useMonitoringStore } from './stores/monitoring'
 import { useBenchmarkStore } from './stores/benchmark'
 
+import { useWorkstationStore } from './stores/workstation'
+
+const workstation = useWorkstationStore()
 const monitoring = useMonitoringStore()
 const benchmark = useBenchmarkStore()
 
 onMounted(() => {
   monitoring.start()
   benchmark.startPolling()
+  void workstation.load()
 })
 
 onUnmounted(() => {
   monitoring.stop()
   benchmark.stopPolling()
 })
+
+watch(
+  () => monitoring.status,
+  status => {
+    if (status === 'connected') {
+      void workstation.load()
+    }
+  },
+)
 </script>
 
 <template>

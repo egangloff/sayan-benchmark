@@ -1,7 +1,9 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-
+import WorkstationInfo from '../components/WorkstationInfo.vue'
+import { workstationApi } from '../services/workstation'
+import type { Workstation } from '../types/workstation'
 import {
   ArrowLeft,
   Timer,
@@ -41,6 +43,9 @@ const benchmark = ref<Benchmark | null>(null)
 const result = ref<BenchmarkResult | null>(null)
 const samples = ref<BenchmarkSample[]>([])
 
+const workstation = ref<Workstation | null>(null)
+const workstationError = ref<string | null>(null)
+
 const loading = ref(false)
 const error = ref<string | null>(null)
 
@@ -54,6 +59,7 @@ const statusClasses: Record<BenchmarkStatus, string> = {
   failed: 'bg-red-500/10 text-red-400',
 }
 
+
 async function loadReport() {
   const currentRequest = ++requestId
 
@@ -63,33 +69,52 @@ async function loadReport() {
   benchmark.value = null
   result.value = null
   samples.value = []
+  workstation.value = null
+  workstationError.value = null
 
   try {
     const id = props.id
 
     const data = await benchmarkApi.get(id)
 
-    const [recordedSamples, statistics] =
-      await Promise.all([
-        benchmarkApi.samples(id),
+    const [
+      recordedSamples,
+      statistics,
+      hardware,
+    ] = await Promise.all([
+      benchmarkApi.samples(id),
 
-        benchmarkApi.results(id).catch(err => {
-          if (
-            err instanceof ApiError &&
-            err.status === 404
-          ) {
-            return null
-          }
+      benchmarkApi.results(id).catch(err => {
+        if (
+          err instanceof ApiError &&
+          err.status === 404
+        ) {
+          return null
+        }
 
-          throw err
-        }),
-      ])
+        throw err
+      }),
+
+      workstationApi.get(data.workstation_id)
+        .then(value => ({
+          value,
+          error: null,
+        }))
+        .catch((err: unknown) => ({
+          value: null,
+          error: err instanceof Error
+            ? err.message
+            : 'Unable to load workstation',
+        })),
+    ])
 
     if (currentRequest !== requestId) return
 
     benchmark.value = data
     samples.value = recordedSamples
     result.value = statistics
+    workstation.value = hardware.value
+    workstationError.value = hardware.error
 
   } catch (err) {
     if (currentRequest !== requestId) return
@@ -104,6 +129,7 @@ async function loadReport() {
     }
   }
 }
+
 
 function formatDuration(
   duration: number | null,
@@ -244,6 +270,19 @@ watch(
           {{ benchmark.status }}
         </span>
       </div>
+      
+      <WorkstationInfo
+        v-if="workstation"
+        :workstation="workstation"
+        />
+
+        <div
+        v-else-if="workstationError"
+        class="rounded-lg border border-yellow-500/20
+                bg-yellow-500/5 p-4 text-sm text-yellow-400"
+        >
+        {{ workstationError }}
+        </div>
 
       <!-- Summary -->
       <div class="grid grid-cols-3 gap-4">
