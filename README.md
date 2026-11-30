@@ -145,9 +145,13 @@ sayan-benchmark/
 
 ## Current Version
 
-**v0.1.0 — Early Development**
+**v0.2.0 — Benchmark Sessions (In Development)**
 
-The current version supports live hardware monitoring. Benchmark automation is under development. Some workstation specifications are currently hardcoded in the frontend.
+The current development version supports real-time hardware monitoring, persistent SQLite storage, automatic hardware detection, and benchmark session management through a REST API.
+
+Benchmark recording, performance reports, historical data visualization, and result exports are currently under development.
+
+Some workstation specifications are still hardcoded in the frontend and will be replaced with dynamically detected hardware information.
 
 ---
 
