@@ -87,3 +87,32 @@ class BenchmarkResultResponse(BaseModel):
     energy_wh: float
 
     created_at: datetime
+
+
+class ActiveBenchmarkResponse(BaseModel):
+    recording: bool
+    benchmark_id: str | None
+    elapsed: float
+
+
+class BenchmarkSampleResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    benchmark_id: str
+
+    timestamp: float
+    elapsed: float
+
+    gpu_utilization: float
+    gpu_temperature: float
+    gpu_clock: float
+    gpu_power: float
+    gpu_power_limit: float
+
+    vram_used: float
+
+    cpu_utilization: float
+    cpu_frequency: float
+
+    ram_used: float

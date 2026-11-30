@@ -11,14 +11,24 @@ from monitors.memory import MemoryMonitor
 
 from routers.benchmark import router as benchmark_router
 
+from services.recorder import BenchmarkRecorder
+from database.connection import engine
+
 async def collect_metrics(app):
     while True:
+        sampled_monotonic = time.monotonic()
+
         app.state.metrics = {
             "timestamp": time.time(),
             "gpu": app.state.gpu.get_stats(),
             "cpu": app.state.cpu.get_stats(),
             "memory": app.state.memory.get_stats(),
         }
+
+        await app.state.recorder.record(
+            app.state.metrics,
+            sampled_monotonic,
+        )
 
         await asyncio.sleep(1)
 
@@ -29,6 +39,10 @@ async def lifespan(app: FastAPI):
     app.state.cpu = CPUMonitor()
     app.state.memory = MemoryMonitor()
     app.state.metrics = {}
+
+    app.state.recorder = BenchmarkRecorder()
+
+    await app.state.recorder.recover()
 
     task = asyncio.create_task(collect_metrics(app))
 
@@ -41,8 +55,9 @@ async def lifespan(app: FastAPI):
             await task
         except asyncio.CancelledError:
             pass
-
-        app.state.gpu.close()
+        finally:
+            app.state.gpu.close()
+            await engine.dispose()
 
 
 app = FastAPI(
