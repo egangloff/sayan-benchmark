@@ -13,7 +13,10 @@ import MetricCard from './components/MetricCard.vue'
 import PerformanceChart from './components/PerformanceChart.vue'
 import { useMonitoring } from './composables/useMonitoring'
 
+import { version } from '../package.json'
+
 const { metrics, history, status } = useMonitoring()
+
 </script>
 
 <template>
@@ -176,7 +179,7 @@ const { metrics, history, status } = useMonitoring()
               text-slate-500"
       >
         <span>SAYAN Technology © 2026</span>
-        <span>Local Computing · v0.1.0</span>
+        <span>SAYAN Benchmark v{{ version }}</span>
       </footer>
 
     </div>

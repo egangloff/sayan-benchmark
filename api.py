@@ -9,6 +9,7 @@ from monitors.gpu import GPUMonitor
 from monitors.cpu import CPUMonitor
 from monitors.memory import MemoryMonitor
 
+from routers.benchmark import router as benchmark_router
 
 async def collect_metrics(app):
     while True:
@@ -46,10 +47,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="SAYAN Benchmark API",
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
 )
 
+app.include_router(benchmark_router)
 
 @app.get("/api/health")
 async def health():
