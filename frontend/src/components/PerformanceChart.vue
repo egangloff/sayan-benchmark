@@ -121,10 +121,10 @@ const options: ChartOptions<'line'> = {
 
 <template>
   <section
-    class="rounded-2xl border border-slate-800
-           bg-slate-900 p-6"
+    class="flex min-h-0 flex-col rounded-2xl
+           border border-slate-800 bg-slate-900 p-5"
   >
-    <div class="mb-6 flex items-center justify-between">
+    <div class="mb-4 flex shrink-0 items-center justify-between">
       <h2 class="text-lg font-semibold">
         Performance History
       </h2>
@@ -134,7 +134,7 @@ const options: ChartOptions<'line'> = {
       </span>
     </div>
 
-    <div class="h-72">
+    <div class="relative min-h-0 flex-1">
       <Line :data="chartData" :options="options" />
     </div>
   </section>

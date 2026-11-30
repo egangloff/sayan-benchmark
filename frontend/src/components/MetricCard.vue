@@ -20,9 +20,9 @@ const progress = computed(() =>
 <template>
   <div
     class="rounded-2xl border border-slate-800
-           bg-slate-900 p-6"
+           bg-slate-900 p-5"
   >
-    <div class="mb-5 flex items-center justify-between">
+    <div class="mb-3 flex items-center justify-between">
       <span
         class="text-xs font-semibold uppercase
                tracking-widest text-slate-400"
@@ -37,7 +37,7 @@ const progress = computed(() =>
       />
     </div>
 
-    <div class="mb-5 flex items-baseline gap-2">
+    <div class="mb-3 flex items-baseline gap-2">
       <span
         class="text-4xl font-bold tabular-nums"
         :style="{ color }"

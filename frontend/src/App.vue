@@ -17,13 +17,13 @@ const { metrics, history, status } = useMonitoring()
 </script>
 
 <template>
-  <main class="min-h-screen bg-[#0b1018] text-slate-100">
-    <div class="mx-auto max-w-[1600px] p-8">
+  <main class="h-dvh overflow-hidden bg-[#0b1018] text-slate-100">
+    <div class="mx-auto flex h-full max-w-[1920px] flex-col gap-4 p-5">
 
       <!-- Header -->
       <header
-        class="mb-8 flex items-center justify-between
-               border-b border-slate-800 pb-6"
+        class="flex shrink-0 items-center justify-between
+              border-b border-slate-800 pb-4"
       >
         <div>
           <h1 class="text-3xl font-bold tracking-tight">
@@ -64,7 +64,7 @@ const { metrics, history, status } = useMonitoring()
       <template v-if="metrics">
 
         <!-- Workstation -->
-        <section class="mb-8">
+        <section class="shrink-0">
           <h2 class="text-2xl font-semibold">
             {{ metrics.gpu.name }}
           </h2>
@@ -86,10 +86,7 @@ const { metrics, history, status } = useMonitoring()
         </p>
 
         <!-- Metric cards -->
-        <section
-          class="mb-6 grid grid-cols-1 gap-5
-                 md:grid-cols-2 xl:grid-cols-3"
-        >
+        <section class="grid shrink-0 grid-cols-3 gap-4">
           <MetricCard
             label="GPU Load"
             :value="metrics.gpu.utilization"
@@ -156,7 +153,10 @@ const { metrics, history, status } = useMonitoring()
         </section>
 
         <!-- History -->
-        <PerformanceChart :history="history" />
+        <PerformanceChart
+          :history="history"
+          class="min-h-0 flex-1"
+        />
 
       </template>
 
@@ -170,10 +170,10 @@ const { metrics, history, status } = useMonitoring()
 
       <!-- Footer -->
       <footer
-        class="mt-8 flex justify-between
-               border-t border-slate-800 pt-5
-               text-xs uppercase tracking-widest
-               text-slate-500"
+        class="flex shrink-0 justify-between
+              border-t border-slate-800 pt-3
+              text-xs uppercase tracking-widest
+              text-slate-500"
       >
         <span>SAYAN Technology © 2026</span>
         <span>Local Computing · v0.1.0</span>
