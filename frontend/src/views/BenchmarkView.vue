@@ -12,6 +12,8 @@ import {
   MemoryStick,
   Thermometer,
   Zap,
+  WifiOff,
+  RefreshCw,
 } from 'lucide-vue-next'
 
 import MetricCard from '../components/MetricCard.vue'
@@ -32,8 +34,11 @@ const {
   recording,
   loading,
   synchronized,
+  connectionError,
   error,
   formattedElapsed,
+  canStart,
+  canStop,
 } = storeToRefs(benchmark)
 
 const validationError = ref<string | null>(null)
@@ -131,48 +136,75 @@ const inputClass =
         class="rounded-full px-4 py-2 text-xs
                font-semibold uppercase tracking-wider"
         :class="
-          recording
-            ? 'bg-red-500/10 text-red-400'
-            : 'bg-slate-800 text-slate-400'
-        "
+            connectionError
+                ? 'bg-amber-500/10 text-amber-400'
+                : recording
+                ? 'bg-red-500/10 text-red-400'
+                : 'bg-slate-800 text-slate-400'
+            "
       >
         {{
-          !synchronized
+          connectionError
+            ? 'Disconnected'
+            : !synchronized
             ? 'Connecting'
             : recording
-              ? 'Recording'
-              : 'Ready'
+                ? 'Recording'
+                : 'Ready'
         }}
       </span>
     </div>
 
     <div
-      v-if="error || validationError"
-      class="rounded-lg border border-red-500/30
-             bg-red-500/10 p-4 text-sm text-red-400"
-    >
-      {{ validationError || error }}
+        v-if="connectionError"
+        class="flex shrink-0 items-center gap-3 rounded-lg
+                border border-amber-500/30 bg-amber-500/10
+                p-4 text-sm text-amber-400"
+        >
+        <WifiOff :size="20" class="shrink-0" />
+
+        <div class="flex-1">
+            <p class="font-semibold">
+            Backend unavailable
+            </p>
+
+            <p class="mt-1">
+            {{ connectionError }}
+            </p>
+        </div>
+
+        <RefreshCw :size="18" class="animate-spin" />
+        </div>
+
+        <div
+        v-else-if="error || validationError"
+        class="shrink-0 rounded-lg border border-red-500/30
+                bg-red-500/10 p-4 text-sm text-red-400"
+        >
+        {{ validationError || error }}
     </div>
 
-    <div class="grid min-h-0 flex-1 grid-cols-2 gap-4">
+    <div class="grid min-h-0 flex-1 grid-cols-2 grid-rows-1 gap-4">
         
       <!-- Configuration -->
       <form
-        class="flex min-h-0 flex-col gap-3 rounded-xl
-            border border-slate-800 bg-[#131c29] p-4"
+        class="flex min-h-0 min-w-0 flex-col gap-3
+                overflow-hidden rounded-xl border
+                border-slate-800 bg-[#131c29] p-4"
         @submit.prevent="start"
-      >
-        <h3 class="text-lg font-semibold">
+        >
+        <h3 class="shrink-0 text-lg font-semibold">
           Session Configuration
         </h3>
 
         <fieldset
-          class="flex min-h-0 flex-1 flex-col gap-3"
-          :disabled="
-            recording || loading || !!pendingBenchmark
-          "
-        >
-          <label class="flex flex-col gap-2">
+            class="flex min-h-0 min-w-0 flex-1 flex-col
+                    gap-3 overflow-y-auto pr-2"
+            :disabled="
+                recording || loading || !!pendingBenchmark
+            "
+            >
+          <label class="flex shrink-0 flex-col gap-1">
             <span class="text-sm text-slate-400">
               Benchmark Name
             </span>
@@ -186,7 +218,7 @@ const inputClass =
             />
           </label>
 
-          <label class="flex flex-col gap-2">
+          <label class="flex shrink-0 flex-col gap-1">
             <span class="text-sm text-slate-400">
               AI Model
             </span>
@@ -200,7 +232,7 @@ const inputClass =
             />
           </label>
 
-          <label class="flex flex-col gap-2">
+          <label class="flex shrink-0 flex-col gap-1">
             <span class="text-sm text-slate-400">
               Task
             </span>
@@ -214,7 +246,7 @@ const inputClass =
             />
           </label>
 
-          <label class="flex flex-col gap-2">
+          <label class="flex shrink-0 flex-col gap-1">
             <span class="text-sm text-slate-400">
               Parameters (JSON)
             </span>
@@ -222,13 +254,13 @@ const inputClass =
             <textarea
               v-model="form.parameters"
               :class="inputClass"
-              class="resize-y font-mono"
+              class="resize-none font-mono"
               rows="3"
               spellcheck="false"
             />
           </label>
 
-          <label class="flex flex-col gap-2">
+          <label class="flex shrink-0 flex-col gap-1">
             <span class="text-sm text-slate-400">
               Notes
             </span>
@@ -236,7 +268,7 @@ const inputClass =
             <textarea
               v-model="form.notes"
               :class="inputClass"
-              class="resize-y"
+              class="resize-none"
               rows="2"
               placeholder="Additional benchmark information..."
             />
@@ -245,9 +277,7 @@ const inputClass =
 
         <button
           type="submit"
-          :disabled="
-            recording || loading || !synchronized
-          "
+          :disabled="!canStart"
           class="flex items-center justify-center gap-2
                  rounded-lg bg-green-600 px-5 py-4
                  font-semibold transition-colors
@@ -268,11 +298,12 @@ const inputClass =
       </form>
 
       <!-- Recording -->
-      <div
-        class="flex flex-col gap-5 rounded-xl
-               border border-slate-800 bg-[#131c29] p-6"
-      >
-        <div class="flex items-center gap-2">
+     <div
+        class="flex min-h-0 min-w-0 flex-col gap-3
+                overflow-hidden rounded-xl border
+                border-slate-800 bg-[#131c29] p-4"
+        >
+        <div class="flex shrink-0 items-center gap-2">
           <Timer :size="20" class="text-sky-400" />
 
           <h3 class="text-lg font-semibold">
@@ -281,10 +312,10 @@ const inputClass =
         </div>
 
         <!-- Timer -->
-        <div
-          class="flex flex-col items-center gap-2
-            rounded-xl bg-[#0b1018] py-4"
-        >
+       <div
+            class="flex shrink-0 flex-col items-center gap-2
+                    rounded-xl bg-[#0b1018] py-4"
+            >
           <span
             class="text-xs uppercase tracking-widest
                    text-slate-500"
@@ -293,7 +324,7 @@ const inputClass =
           </span>
 
           <span
-            class="font-mono text-6xl font-bold
+            class="font-mono text-5xl font-bold
                    tabular-nums text-sky-400"
           >
             {{ formattedElapsed }}
@@ -328,7 +359,8 @@ const inputClass =
         <!-- Live metrics -->
         <div
           v-if="metrics"
-          class="grid grid-cols-2 gap-3"
+            class="grid min-h-0 flex-1 auto-rows-min
+            grid-cols-2 gap-3 overflow-y-auto"
         >
           <MetricCard
             label="GPU Load"
@@ -375,18 +407,13 @@ const inputClass =
 
         <button
           type="button"
-          :disabled="
-            !recording ||
-            !activeBenchmark ||
-            loading ||
-            !synchronized
-          "
-          class="mt-auto flex items-center justify-center
-                 gap-2 rounded-lg bg-red-600 px-5 py-4
-                 font-semibold transition-colors
-                 hover:bg-red-500
-                 disabled:cursor-not-allowed
-                 disabled:opacity-40"
+          :disabled="!canStop"
+          class="mt-auto flex shrink-0 items-center justify-center
+            gap-2 rounded-lg bg-red-600 px-5 py-3
+            font-semibold transition-colors
+            hover:bg-red-500
+            disabled:cursor-not-allowed
+            disabled:opacity-40"
           @click="stop"
         >
           <Square :size="20" />

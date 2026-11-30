@@ -15,8 +15,13 @@ import MetricCard from '../components/MetricCard.vue'
 import PerformanceChart from '../components/PerformanceChart.vue'
 
 import { useMonitoringStore } from '../stores/monitoring'
+import WorkstationInfo from '../components/WorkstationInfo.vue'
+import { useWorkstationStore } from '../stores/workstation'
 
 const store = useMonitoringStore()
+const workstationStore = useWorkstationStore()
+
+const { workstation } = storeToRefs(workstationStore)
 
 const { metrics, history, status } = storeToRefs(store)
 </script>
@@ -27,19 +32,22 @@ const { metrics, history, status } = storeToRefs(store)
     <template v-if="metrics">
 
       <!-- Workstation -->
-      <section class="shrink-0">
-        <h2 class="text-2xl font-semibold">
-          {{ metrics.gpu.name }}
-        </h2>
+      <WorkstationInfo
+        v-if="workstation"
+        :workstation="workstation"
+        compact
+        />
 
-        <p class="mt-2 text-sm text-slate-400">
-          Intel Core i7-14700K
-          · {{ metrics.cpu.physical_cores }} Cores
-          · {{ metrics.cpu.logical_cores }} Threads
-          · 64 GB DDR5
-          · Ubuntu 24.04 LTS
-        </p>
-      </section>
+        <div
+        v-else
+        class="shrink-0 rounded-xl border border-slate-800
+                bg-[#131c29] p-4 text-sm text-slate-400"
+        >
+        {{
+            workstationStore.error
+            || 'Detecting workstation hardware...'
+        }}
+        </div>
 
       <p
         v-if="status !== 'connected'"
