@@ -77,11 +77,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Prevent the ComfyUI generation timer from running indefinitely when execution history is unavailable.
+- Add a configurable 10-second history timeout with an interrupted-state fallback.
 - Duplicate FastAPI router registration.
 - Inconsistent API health version reporting.
 
 ### Validation
 
+- 17 ComfyUI integration unit tests passed.
+- 7 MangoHud parser unit tests passed.
+- Full backend unit test suite passed (24 tests).
+- ComfyUI connection recovery and missing-history timeout validated.
 - MangoHud CSV parser unit tests.
 - Gaming recording import API.
 - Gaming sample and result persistence.

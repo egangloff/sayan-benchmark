@@ -76,7 +76,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="SAYAN Benchmark API",
-    version="0.2.0",
+    version="0.3.0",
     lifespan=lifespan,
 )
 
