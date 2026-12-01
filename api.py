@@ -15,6 +15,7 @@ from services.recorder import BenchmarkRecorder
 from database.connection import engine
 
 from routers.workstation import router as workstation_router
+from routers.gaming import router as gaming_router
 
 async def collect_metrics(app):
     while True:
@@ -70,6 +71,9 @@ app = FastAPI(
 
 app.include_router(benchmark_router)
 app.include_router(workstation_router)
+app.include_router(benchmark_router)
+app.include_router(workstation_router)
+app.include_router(gaming_router)
 
 @app.get("/api/health")
 async def health():
