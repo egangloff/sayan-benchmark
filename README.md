@@ -727,9 +727,9 @@ Extended workload comparisons and integration edge-case validation remain ongoin
 
 ## License
 
-Proprietary software.
+SAYAN Benchmark is free and open-source software licensed under the GNU General Public License v3.0.
 
-All rights reserved.
+See the [LICENSE](LICENSE) file for details.
 
 Unauthorized copying, modification, redistribution or commercial use is prohibited without prior written permission.
 
@@ -739,4 +739,4 @@ Developed by **SAYAN Technology**.
 
 Part of the **SAYAN ecosystem**.
 
-© 2026 SAYAN — All rights reserved.
+© 2026 SAYAN — Licensed under GPL-3.0.

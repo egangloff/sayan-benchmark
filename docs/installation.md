@@ -90,7 +90,7 @@ If Node.js or pnpm is missing, install a compatible version using their official
 
 ## 5. Obtain the Application
 
-SAYAN Benchmark is proprietary software distributed through authorized channels.
+SAYAN Benchmark is free and open-source software distributed under the GNU General Public License v3.0.
 
 Obtain the source code from the authorized SAYAN Technology repository or distribution package.
 
@@ -668,4 +668,4 @@ Developed by **SAYAN Technology**.
 
 Part of the **SAYAN ecosystem**.
 
-© 2026 SAYAN — All rights reserved.
+© 2026 SAYAN — Licensed under GPL-3.0.

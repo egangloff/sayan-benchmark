@@ -1089,4 +1089,4 @@ Developed by **SAYAN Technology**.
 
 Part of the **SAYAN ecosystem**.
 
-© 2026 SAYAN — All rights reserved.
+© 2026 SAYAN — Licensed under GPL-3.0.
