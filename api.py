@@ -10,11 +10,15 @@ from monitors.cpu import CPUMonitor
 from monitors.memory import MemoryMonitor
 
 from routers.benchmark import router as benchmark_router
+from routers.workstation import router as workstation_router
+from routers.gaming import router as gaming_router
+from routers.comfyui import router as comfyui_router
 
 from services.recorder import BenchmarkRecorder
+from services.comfyui import ComfyUIMonitor
+
 from database.connection import engine
 
-from routers.workstation import router as workstation_router
 
 async def collect_metrics(app):
     while True:
@@ -43,20 +47,28 @@ async def lifespan(app: FastAPI):
     app.state.metrics = {}
 
     app.state.recorder = BenchmarkRecorder()
+    app.state.comfyui = ComfyUIMonitor()
 
     await app.state.recorder.recover()
 
-    task = asyncio.create_task(collect_metrics(app))
+    tasks = [
+        asyncio.create_task(collect_metrics(app)),
+        asyncio.create_task(app.state.comfyui.run()),
+    ]
 
     try:
         yield
+
     finally:
-        task.cancel()
+        for task in tasks:
+            task.cancel()
 
         try:
-            await task
-        except asyncio.CancelledError:
-            pass
+            await asyncio.gather(
+                *tasks,
+                return_exceptions=True,
+            )
+
         finally:
             app.state.gpu.close()
             await engine.dispose()
@@ -64,18 +76,21 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="SAYAN Benchmark API",
-    version="0.2.0",
+    version="0.3.0",
     lifespan=lifespan,
 )
 
 app.include_router(benchmark_router)
 app.include_router(workstation_router)
+app.include_router(gaming_router)
+app.include_router(comfyui_router)
+
 
 @app.get("/api/health")
 async def health():
     return {
         "status": "online",
-        "version": "0.1.0",
+        "version": app.version,
     }
 
 

@@ -1,10 +1,11 @@
-
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
+
 import {
   Activity,
   Timer,
   ChartNoAxesCombined,
+  Gamepad2,
 } from 'lucide-vue-next'
 
 import { useMonitoringStore } from '../stores/monitoring'
@@ -22,6 +23,11 @@ const links = [
     name: 'benchmark',
     label: 'Benchmark',
     icon: Timer,
+  },
+  {
+    name: 'gaming',
+    label: 'Gaming',
+    icon: Gamepad2,
   },
   {
     name: 'results',
@@ -46,7 +52,7 @@ const links = [
         class="mt-2 text-xs uppercase
                tracking-[0.25em] text-slate-500"
       >
-        SAYAN Technology / AI Performance Lab
+        SAYAN Technology / Performance Lab
       </p>
     </div>
 
@@ -65,6 +71,10 @@ const links = [
             (
               link.name === 'results' &&
               $route.name === 'benchmark-detail'
+            ) ||
+            (
+              link.name === 'gaming' &&
+              $route.name === 'gaming-detail'
             ),
         }"
       >

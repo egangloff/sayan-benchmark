@@ -169,3 +169,59 @@ class BenchmarkResult(Base):
         DateTime,
         default=utc_now,
     )
+
+
+class GamingSample(Base):
+    __tablename__ = "gaming_samples"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    benchmark_id: Mapped[str] = mapped_column(
+        ForeignKey("benchmarks.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    elapsed: Mapped[float] = mapped_column(Float)
+    fps: Mapped[float] = mapped_column(Float)
+    frametime: Mapped[float] = mapped_column(Float)
+
+
+class GamingResult(Base):
+    __tablename__ = "gaming_results"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    benchmark_id: Mapped[str] = mapped_column(
+        ForeignKey("benchmarks.id", ondelete="CASCADE"),
+        unique=True,
+    )
+
+    sample_count: Mapped[int] = mapped_column(Integer)
+    duration: Mapped[float] = mapped_column(Float)
+
+    average_sampled_fps: Mapped[float] = mapped_column(Float)
+
+    native_summary: Mapped[dict] = mapped_column(
+        JSON,
+        default=dict,
+    )
+
+    hardware_metadata: Mapped[dict] = mapped_column(
+        JSON,
+        default=dict,
+    )
+
+    source_file: Mapped[str] = mapped_column(Text)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=utc_now,
+    )
