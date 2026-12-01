@@ -404,6 +404,45 @@ class TestComfyUIMonitor(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(observed[1].status, "idle")
 
 
+    async def test_missing_history_timeout(self):
+        await self.monitor.poll(self.client)
+
+        self.start_generation()
+        await self.monitor.poll(self.client)
+
+        self.queue["queue_running"] = []
+
+        with patch(
+            "services.comfyui.time.monotonic",
+            return_value=100.0,
+        ):
+            await self.monitor.poll(self.client)
+
+        self.assertEqual(
+            self.monitor.get_status().status,
+            "generating",
+        )
+
+        with patch(
+            "services.comfyui.time.monotonic",
+            return_value=111.0,
+        ):
+            await self.monitor.poll(self.client)
+
+        state = self.monitor.get_status()
+
+        self.assertTrue(state.connected)
+        self.assertEqual(state.status, "interrupted")
+        self.assertIsNone(state.duration)
+        self.assertEqual(
+            state.error,
+            "Generation history unavailable",
+        )
+
+        self.assertIsNone(
+            self.monitor._active_prompt_id
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -16,16 +16,19 @@ class ComfyUIMonitor:
         self,
         base_url: str = "http://127.0.0.1:8188",
         poll_interval: float = 0.5,
+        history_timeout: float = 10.0,
     ):
         self.base_url = base_url
         self.poll_interval = poll_interval
-
+        self.history_timeout = history_timeout
+        
         self.state = ComfyUIStatus()
 
         self._active_prompt_id: str | None = None
         self._started_monotonic: float | None = None
         self._last_history_id: str | None = None
         self._initialized = False
+        self._history_wait_started: float | None = None
 
     def get_status(self) -> ComfyUIStatus:
         state = self.state.model_copy()
@@ -48,6 +51,7 @@ class ComfyUIMonitor:
     def _start_generation(self, prompt_id: str):
         self._active_prompt_id = prompt_id
         self._started_monotonic = time.monotonic()
+        self._history_wait_started = None
 
         self.state = ComfyUIStatus(
             connected=True,
@@ -61,6 +65,7 @@ class ComfyUIMonitor:
     def _finish_generation(self, prompt_id: str, entry: dict):
         status = entry.get("status", {})
         messages = status.get("messages", [])
+        self._history_wait_started = None
 
         started_at = None
         finished_at = None
@@ -130,6 +135,30 @@ class ComfyUIMonitor:
             duration,
         )
 
+
+    def _interrupt_missing_history(self):
+        state = self.get_status()
+
+        self.state = ComfyUIStatus(
+            connected=True,
+            status="interrupted",
+            prompt_id=state.prompt_id,
+            started_at=state.started_at,
+            elapsed=state.elapsed,
+            duration=None,
+            error="Generation history unavailable",
+        )
+
+        logger.warning(
+            "ComfyUI history unavailable: %s",
+            self._active_prompt_id,
+        )
+
+        self._active_prompt_id = None
+        self._started_monotonic = None
+        self._history_wait_started = None
+
+
     async def poll(self, client: httpx.AsyncClient):
         queue = await self._get(client, "/queue")
 
@@ -170,12 +199,24 @@ class ComfyUIMonitor:
                     history[prompt_id],
                 )
             else:
-                # Wait for the history entry to become available.
-                self.state.connected = True
-                self.state.queue_running = len(running)
-                self.state.queue_pending = len(pending)
-                return
+                now = time.monotonic()
 
+                if self._history_wait_started is None:
+                    self._history_wait_started = now
+
+                waiting = now - self._history_wait_started
+
+                if waiting >= self.history_timeout:
+                    self._interrupt_missing_history()
+
+                else:
+                    self.state.connected = True
+                    self.state.queue_running = len(running)
+                    self.state.queue_pending = len(pending)
+                    return
+
+        self._history_wait_started = None
+        
         if running_id is not None:
             if running_id != self._active_prompt_id:
                 self._start_generation(running_id)
