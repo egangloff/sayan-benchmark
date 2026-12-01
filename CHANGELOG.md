@@ -15,6 +15,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Advanced performance analytics.
 - Benchmark comparison and energy efficiency indicators.
 
+## [0.3.1] - 2026-12-01
+
+### Changed
+
+- Transitioned SAYAN Benchmark to open-source software under GPL-3.0.
+- Updated project documentation to reflect the new license.
+- Removed unused Vue/Vite starter template files.
+
+### Security
+
+- Audited tracked files and Git history.
+- No secrets detected by Gitleaks.
+- Verified exclusion of local databases and backups.
+
 ## [0.3.0] — Gaming & OBS Integration — 2026-12-01
 
 ### Added
