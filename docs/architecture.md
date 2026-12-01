@@ -1,12 +1,12 @@
 # System Architecture
 
-**SAYAN Benchmark — v0.2.0**
+**SAYAN Benchmark — v0.3.0**
 
 SAYAN Technology — AI Performance Lab
 
 ## 1. Overview
 
-SAYAN Benchmark is a local hardware monitoring and benchmarking application designed for AI workstations.
+SAYAN Benchmark is a local hardware monitoring and benchmarking application designed for AI and gaming workstations.
 
 The architecture separates hardware monitoring, benchmark recording, persistent storage, performance analysis and user interface responsibilities.
 
@@ -20,12 +20,19 @@ The system is designed around the following principles:
 - Typed API contracts
 - Reusable frontend components
 - Extensibility for future AI workload integrations
+- Independent external application integrations
+- Separation of persistent benchmarks and live execution state
+- Browser-based telemetry overlays for content production
 
 ## 2. High-Level Architecture
 
 ```mermaid
 flowchart TD
     HW["Workstation Hardware"]
+    GAME["Game"]
+    MANGO["MangoHud"]
+    CSV["CSV Recordings"]
+    COMFY["ComfyUI API"]
 
     subgraph Monitoring
         GPU["GPU Monitor - NVML"]
@@ -39,6 +46,10 @@ flowchart TD
         REC["Benchmark Recorder"]
         HWDET["Hardware Detection"]
         EXP["Export Service"]
+        PARSER["MangoHud Parser"]
+        GAMING["Gaming Import Service"]
+        CM["ComfyUI Monitor"]
+        STATE["Generation State"]
     end
 
     DB[("SQLite Database")]
@@ -50,9 +61,14 @@ flowchart TD
         BENCH["Benchmark View"]
         RESULTS["Results View"]
         REPORT["Performance Report"]
+        GV["Gaming Dashboard"]
+        GD["Gaming Report"]
+        OVERLAY["Hardware Overlay"]
+        TIMER["Generation Overlay"]
     end
 
     TERM["Rich Terminal Dashboard"]
+    OBS["OBS Studio"]
 
     HW --> GPU
     HW --> CPU
@@ -76,6 +92,17 @@ flowchart TD
     API --> EXP
     EXP --> DB
 
+    GAME --> MANGO
+    MANGO --> CSV
+    CSV --> PARSER
+    PARSER --> GAMING
+    API --> GAMING
+    GAMING --> DB
+
+    COMFY <-->|HTTP Polling| CM
+    CM --> STATE
+    STATE --> API
+
     API <-->|REST API| STORE
     API -->|WebSocket| STORE
 
@@ -83,18 +110,39 @@ flowchart TD
     STORE --> BENCH
     STORE --> RESULTS
     STORE --> REPORT
+    STORE --> GV
+    STORE --> GD
+    STORE --> OVERLAY
+    STORE --> TIMER
 
     ROUTER --> LIVE
     ROUTER --> BENCH
     ROUTER --> RESULTS
     ROUTER --> REPORT
+    ROUTER --> GV
+    ROUTER --> GD
+    ROUTER --> OVERLAY
+    ROUTER --> TIMER
+
+    OVERLAY --> OBS
+    TIMER --> OBS
 ```
 
 The terminal dashboard operates independently of the web application.
 
-The FastAPI backend is responsible for collecting metrics, managing benchmark sessions and persisting benchmark data.
+The FastAPI backend collects hardware metrics, manages benchmark
+sessions, imports gaming recordings and monitors ComfyUI executions.
 
-The frontend provides visualization and user interaction without directly accessing hardware or the database.
+Persistent benchmark data is stored in SQLite.
+
+ComfyUI execution state is maintained in process memory.
+
+The frontend provides visualization and user interaction without
+directly accessing hardware or the database.
+
+OBS consumes dedicated frontend routes through standard Browser Sources.
+
+MangoHud and ComfyUI remain independent external applications.
 
 ## 3. Technology Stack
 
@@ -112,6 +160,7 @@ The frontend provides visualization and user interaction without directly access
 | Alembic | Database schema migrations |
 | Pydantic | API validation and serialization |
 | Rich | Terminal dashboard |
+| HTTPX | Asynchronous ComfyUI HTTP communication |
 
 ### Frontend
 
@@ -127,6 +176,17 @@ The frontend provides visualization and user interaction without directly access
 | vue-chartjs | Vue integration for Chart.js |
 | Lucide | Interface icons |
 | pnpm | Dependency management |
+
+### External Integrations
+
+| Integration | Responsibility |
+|---|---|
+| MangoHud | External gaming performance recording |
+| ComfyUI | AI workflow execution and execution history |
+| OBS Studio | Video recording and browser-source composition |
+
+External integrations are optional and do not replace the core
+hardware monitoring architecture.
 
 ## 4. Backend Architecture
 
@@ -146,14 +206,22 @@ sayan-benchmark/
 │   └── memory.py
 ├── routers/
 │   ├── benchmark.py
-│   └── workstation.py
+│   ├── workstation.py
+│   ├── gaming.py
+│   └── comfyui.py
 ├── schemas/
-│   └── benchmark.py
+│   ├── benchmark.py
+│   ├── gaming.py
+│   └── comfyui.py
 ├── services/
 │   ├── benchmark.py
 │   ├── recorder.py
 │   ├── hardware.py
-│   └── export.py
+│   ├── export.py
+│   ├── gaming.py
+│   ├── mangohud_parser.py
+│   └── comfyui.py
+├── tests/
 └── migrations/
 ```
 
@@ -161,7 +229,7 @@ sayan-benchmark/
 
 | File | Responsibility |
 |---|---|
-| `api.py` | FastAPI application and background metric collection |
+| `api.py` | FastAPI application and background service lifecycle |
 | `main.py` | Terminal monitoring application |
 | `dashboard.py` | Terminal dashboard rendering |
 
@@ -190,6 +258,22 @@ Pydantic schemas define and validate API data contracts.
 Services implement application logic.
 
 SQLAlchemy models represent persistent database entities.
+
+### Integration Services
+
+| Service | Responsibility |
+|---|---|
+| `services/mangohud_parser.py` | Parse and validate gaming recordings |
+| `services/gaming.py` | Import and persist gaming benchmarks |
+| `services/comfyui.py` | Monitor ComfyUI execution state |
+
+The MangoHud parser is independent of the database and API layers.
+
+The gaming import service converts parsed recordings into persistent
+benchmark entities.
+
+The ComfyUI monitor maintains an independent in-memory execution state
+and does not require database access.
 
 ## 5. Hardware Monitoring Layer
 
@@ -319,18 +403,37 @@ FastAPI uses a lifespan context manager to manage application resources.
 3. Initialize the memory monitor.
 4. Initialize the current metrics state.
 5. Create the benchmark recorder.
-6. Recover previously interrupted benchmark sessions.
-7. Start the background metrics collection task.
-8. Begin serving API requests.
+6. Create the ComfyUI monitoring service.
+7. Recover previously interrupted benchmark sessions.
+8. Start the background metrics collection task.
+9. Start the background ComfyUI monitoring task.
+10. Begin serving API requests.
+
+### Background Tasks
+
+| Task | Responsibility | Configured Delay |
+|---|---|---|
+| Metrics collector | Hardware collection and benchmark recording | 1 second |
+| ComfyUI monitor | Execution queue and history monitoring | 0.5 seconds |
+
+Actual polling intervals include processing and request execution time.
+
+ComfyUI connection failures do not normally prevent standard hardware
+monitoring or manual benchmark recording.
 
 ### Shutdown
 
-1. Cancel the background metrics collection task.
+1. Cancel both background tasks.
 2. Await task termination.
 3. Release GPU monitoring resources.
 4. Dispose of the database engine.
 
-If an active benchmark is interrupted by application shutdown, its running state is recovered during the next backend startup.
+The ComfyUI HTTP client is managed through an asynchronous context manager.
+
+If an active hardware benchmark is interrupted by application shutdown,
+its running state is recovered during the next backend startup.
+
+ComfyUI monitoring state is not persisted across backend restarts.
 
 ## 8. Database Architecture
 
@@ -358,6 +461,8 @@ erDiagram
     WORKSTATIONS ||--o{ BENCHMARKS : contains
     BENCHMARKS ||--o{ BENCHMARK_SAMPLES : records
     BENCHMARKS ||--o| BENCHMARK_RESULTS : produces
+    BENCHMARKS ||--o{ GAMING_SAMPLES : contains
+    BENCHMARKS ||--o| GAMING_RESULTS : produces
 
     WORKSTATIONS {
         string id PK
@@ -417,6 +522,27 @@ erDiagram
         float energy_wh
         datetime created_at
     }
+
+    GAMING_SAMPLES {
+        int id PK
+        string benchmark_id FK
+        float elapsed
+        float fps
+        float frametime
+    }
+
+    GAMING_RESULTS {
+        int id PK
+        string benchmark_id FK
+        int sample_count
+        float duration
+        float average_sampled_fps
+        json native_summary
+        json hardware_metadata
+        text source_file
+        datetime created_at
+    }
+
 ```
 
 ### Workstations
@@ -455,11 +581,48 @@ Completed sessions normally contain a result record.
 
 Pending and interrupted sessions do not contain final aggregated statistics.
 
+### Gaming Samples
+
+The `gaming_samples` table stores imported FPS and frametime measurements.
+
+Each sample belongs to exactly one benchmark.
+
+Elapsed recording timestamps are normalized to seconds.
+
+Frametime measurements are expressed in milliseconds.
+
+Gaming samples are imported from completed external recordings rather
+than collected by the hardware recorder.
+
+### Gaming Results
+
+The `gaming_results` table stores aggregated gaming statistics,
+native MangoHud summary values and source hardware metadata.
+
+Each gaming benchmark has one gaming result record after a successful import.
+
+Gaming benchmarks are identified by `task = gaming`.
+
+Gaming results are separate from standard hardware benchmark results.
+
+The associated workstation profile describes the importing workstation,
+which may differ from the original recording environment.
+
+### ComfyUI Monitoring State
+
+ComfyUI execution state is not stored in SQLite.
+
+The monitor maintains the current or most recently detected generation
+in process memory.
+
+Automatic generation timing does not create a benchmark database record.
+
 ### Referential Integrity
 
 The database enforces foreign key relationships.
 
-Deleting a benchmark cascades to its associated samples and result record.
+Deleting a benchmark cascades to its associated hardware and gaming
+samples and result records.
 
 The associated workstation profile is preserved.
 
@@ -482,6 +645,19 @@ alembic revision --autogenerate -m "describe schema changes"
 ```
 
 Generated migrations should be reviewed before execution.
+
+### Gaming Schema Migration
+
+The v0.3.0 gaming schema is introduced by Alembic revision:
+
+```text
+dc3668f398bd
+```
+
+This migration adds `gaming_samples` and `gaming_results` while preserving
+the existing workstation and hardware benchmark tables.
+
+Back up existing benchmark data before applying migrations.
 
 ## 9. Benchmark Recorder
 
@@ -525,6 +701,11 @@ stateDiagram-v2
 A benchmark cannot be restarted after reaching a terminal status.
 
 A new benchmark must be created for a new recording.
+
+This lifecycle describes manually recorded hardware benchmarks.
+
+Gaming imports create completed benchmark records directly and do not
+use the active hardware recorder.
 
 ### Starting a Benchmark
 
@@ -642,6 +823,40 @@ Monotonic time prevents system clock adjustments from affecting elapsed recordin
 
 It cannot be used to reconstruct a complete recording duration after a backend process restart.
 
+### Gaming Recording Time
+
+MangoHud recording timestamps are converted from nanoseconds to seconds.
+
+Gaming recording duration is derived from the final elapsed timestamp.
+
+Imported gaming timing is independent of the backend monotonic clock.
+
+### ComfyUI Execution Time
+
+The ComfyUI monitor uses a monotonic clock to estimate live elapsed time
+after detecting a running workflow.
+
+Final execution duration is calculated from the difference between
+available ComfyUI execution start and terminal event timestamps.
+
+ComfyUI event timestamps are converted from milliseconds to seconds.
+
+The final duration does not include time spent waiting in the execution queue.
+
+### Browser Performance Clock
+
+The generation overlay uses `performance.now()` to interpolate elapsed
+time between backend synchronization requests.
+
+The frontend requests generation state approximately every 500 milliseconds.
+
+The visible timer updates approximately every 33 milliseconds.
+
+The backend remains authoritative for final execution duration.
+
+Millisecond display precision does not guarantee millisecond accuracy
+during live execution.
+
 ## 11. Performance Statistics
 
 Aggregated statistics are calculated when a benchmark stops successfully.
@@ -695,6 +910,26 @@ Energy before the first recorded sample and after the last recorded sample is no
 A recording containing only one sample cannot provide a measured integration interval.
 
 The result represents estimated GPU energy consumption, not total workstation electricity consumption.
+
+### Gaming Performance Statistics
+
+Gaming statistics are calculated or preserved during recording import.
+
+Average sampled FPS is the arithmetic mean of imported FPS values.
+
+Peak sampled FPS is derived from the maximum imported FPS value.
+
+FPS and frametime charts use elapsed recording time as their horizontal axis.
+
+Native MangoHud summary values are preserved separately.
+
+Sampled FPS statistics are not equivalent to per-frame performance
+statistics or necessarily to total rendered frames divided by duration.
+
+Native percentile and minimum FPS values retain their source semantics.
+
+Missing or zero-valued hardware measurements may reflect runtime
+limitations rather than actual hardware behavior.
 
 ## 12. Hardware Detection Service
 
@@ -798,6 +1033,18 @@ The current implementation loads the requested benchmark samples into memory bef
 
 Streaming exports may be introduced in future versions for very large datasets.
 
+### Gaming Export Scope
+
+The existing JSON and CSV export implementation targets standard
+hardware benchmarks.
+
+Gaming-specific export serialization is not implemented in v0.3.0.
+
+Original MangoHud recordings should be retained when external gaming
+data analysis is required.
+
+ComfyUI execution timing is not currently persisted or exported.
+
 ## 15. API Architecture
 
 The REST API provides access to application state and persistent benchmark data.
@@ -836,6 +1083,39 @@ The REST API provides access to application state and persistent benchmark data.
 
 The current workstation endpoint detects the hardware configuration and creates a persistent profile when necessary.
 
+### Gaming Endpoints
+
+| Method | Endpoint |
+|---|---|
+| GET | `/api/gaming/files` |
+| POST | `/api/gaming/import` |
+| GET | `/api/gaming/{id}/results` |
+| GET | `/api/gaming/{id}/samples` |
+
+Gaming benchmark metadata and deletion use the standard benchmark API.
+
+The import directory is resolved relative to the backend user's home
+directory:
+
+```text
+~/Benchmarks/Gaming/
+```
+
+The import API validates recording filenames and restricts file access
+to the configured recording directory.
+
+### ComfyUI Endpoints
+
+| Method | Endpoint |
+|---|---|
+| GET | `/api/comfyui/status` |
+
+The endpoint returns connection state, generation status, prompt
+identifier, timestamps, elapsed time, final duration, queue counts,
+cached node count and execution error information.
+
+ComfyUI unavailability is represented through the monitoring state.
+
 ### API Contracts
 
 Pydantic schemas provide:
@@ -856,6 +1136,7 @@ http://127.0.0.1:8005/docs
 | HTTP Status | Typical Meaning |
 |---|---|
 | 200 | Successful request |
+| 201 | Resource created or recording imported |
 | 204 | Successful deletion |
 | 404 | Requested resource or result not found |
 | 409 | Invalid operation for the current benchmark state |
@@ -876,20 +1157,29 @@ frontend/
 │   │   └── index.ts
 │   ├── services/
 │   │   ├── api.ts
+│   │   ├── gaming.ts
 │   │   └── workstation.ts
 │   ├── stores/
 │   │   ├── monitoring.ts
 │   │   ├── benchmark.ts
+│   │   ├── gaming.ts
+│   │   ├── comfyui.ts
 │   │   └── workstation.ts
 │   ├── types/
 │   │   ├── monitoring.ts
 │   │   ├── benchmark.ts
+│   │   ├── gaming.ts
+│   │   ├── comfyui.ts
 │   │   └── workstation.ts
 │   ├── views/
 │   │   ├── MonitoringView.vue
 │   │   ├── BenchmarkView.vue
 │   │   ├── ResultsView.vue
-│   │   └── BenchmarkDetailView.vue
+│   │   ├── BenchmarkDetailView.vue
+│   │   ├── GamingView.vue
+│   │   ├── GamingDetailView.vue
+│   │   ├── OverlayView.vue
+│   │   └── GenerationOverlayView.vue
 │   ├── App.vue
 │   └── main.ts
 ├── vite.config.ts
@@ -908,11 +1198,18 @@ flowchart TD
     MON["Monitoring Store"]
     BENCH["Benchmark Store"]
     WORK["Workstation Store"]
+    GAME["Gaming Store"]
+    COMFY["ComfyUI Store"]
 
     LIVE["Monitoring View"]
     RECORD["Benchmark View"]
     RESULTS["Results View"]
     DETAIL["Benchmark Detail View"]
+    GV["Gaming View"]
+    GD["Gaming Detail View"]
+    OVERLAY["Hardware Overlay"]
+    TIMER["Generation Overlay"]
+    OBS["OBS Browser Sources"]
 
     COMP["Reusable UI Components"]
 
@@ -922,6 +1219,16 @@ flowchart TD
     WS --> MON
     HTTP <--> BENCH
     HTTP <--> WORK
+    HTTP <--> GAME
+    API -->|HTTP Polling| COMFY
+
+    GAME --> GV
+    GAME --> GD
+    MON --> OVERLAY
+    COMFY --> TIMER
+
+    OVERLAY --> OBS
+    TIMER --> OBS
 
     MON --> LIVE
     MON --> RECORD
@@ -935,6 +1242,9 @@ flowchart TD
     RECORD --> COMP
     RESULTS --> COMP
     DETAIL --> COMP
+    GV --> COMP
+    GD --> COMP
+    OVERLAY --> COMP
 ```
 
 ## 17. Frontend State Management
@@ -1006,6 +1316,39 @@ Responsibilities:
 - Manage workstation loading state.
 - Report workstation detection errors.
 
+### Gaming Store
+
+File: `frontend/src/stores/gaming.ts`
+
+Responsibilities:
+
+- Retrieve gaming benchmark history.
+- Discover available recording files.
+- Import MangoHud recordings.
+- Retrieve gaming samples and results.
+- Manage loading and import state.
+- Delete gaming benchmarks.
+- Report API errors.
+
+Gaming data is retrieved on demand rather than streamed continuously.
+
+### ComfyUI Store
+
+File: `frontend/src/stores/comfyui.ts`
+
+Responsibilities:
+
+- Poll the ComfyUI status endpoint.
+- Track generation and connection state.
+- Synchronize elapsed execution time.
+- Interpolate the visible timer between requests.
+- Format durations to millisecond precision.
+- Stop interpolation when execution finishes.
+- Retry synchronization after connection failure.
+- Cancel polling when the overlay is unmounted.
+
+The store does not execute ComfyUI workflows or create benchmark records.
+
 ## 18. Frontend Routing
 
 Vue Router provides application navigation.
@@ -1016,12 +1359,41 @@ Vue Router provides application navigation.
 | `/benchmark` | BenchmarkView |
 | `/results` | ResultsView |
 | `/results/:id` | BenchmarkDetailView |
+| `/gaming` | GamingView |
+| `/gaming/:id` | GamingDetailView |
+| `/overlay` | OverlayView |
+| `/overlay/generation` | GenerationOverlayView |
 
 The application layout provides shared navigation, connection indicators and version information.
 
 Monitoring and Benchmark views are optimized for desktop displays and screen recording.
 
 Results and detailed reports support scrolling.
+
+### Overlay Rendering Mode
+
+Overlay routes bypass the standard application navigation and footer.
+
+The application applies a transparent document background when an
+overlay route is active.
+
+The standard benchmark state polling is disabled in overlay mode.
+
+The hardware overlay uses the existing monitoring store.
+
+The generation overlay uses the dedicated ComfyUI store.
+
+### Hardware Overlay Layouts
+
+| Route | Layout |
+|---|---|
+| `/overlay` | Vertical |
+| `/overlay?layout=horizontal` | Horizontal |
+| `/overlay?layout=banner` | Full HD banner |
+
+The overlays are designed for standard OBS Browser Sources.
+
+No dedicated OBS plugin is required.
 
 ## 19. Reusable Components
 
@@ -1034,6 +1406,9 @@ Results and detailed reports support scrolling.
 | `BenchmarkChart.vue` | Historical benchmark charts |
 | `ResultCard.vue` | Aggregated performance metric display |
 | `WorkstationInfo.vue` | Detected hardware configuration |
+| `GamingChart.vue` | Historical FPS and frametime charts |
+| `GamingImportModal.vue` | Gaming recording import form |
+| `OverlayMetric.vue` | Compact hardware telemetry visualization |
 
 Reusable components keep visualization logic separate from API communication and recording management.
 
@@ -1104,6 +1479,35 @@ Interrupted benchmarks are not automatically resumed.
 
 Final aggregated statistics and final duration are not reconstructed during recovery.
 
+### ComfyUI Connection Recovery
+
+The ComfyUI monitor handles HTTP connection failures independently
+of the hardware recorder.
+
+When communication fails, the monitoring state becomes offline.
+
+The active generation tracking state is reset.
+
+The service continues attempting to reconnect.
+
+After reconnection, the latest history entry is used as an initialization
+baseline and the current execution queue is inspected.
+
+Generations completed during a disconnection may be missed.
+
+ComfyUI timing cannot currently be reconstructed reliably across all
+backend or ComfyUI interruptions.
+
+### Overlay Connection Recovery
+
+The hardware overlay uses the existing WebSocket reconnection mechanism.
+
+The generation overlay continues polling its REST endpoint after a
+temporary backend connection failure.
+
+The generation overlay displays an offline state until communication
+is restored.
+
 ## 21. Concurrency Model
 
 The application currently supports one active benchmark recording at a time.
@@ -1126,6 +1530,25 @@ Multiple workers would maintain independent recorder states and are not supporte
 SQLite transactions and foreign key constraints protect persistent data integrity.
 
 The current architecture does not provide distributed recording coordination.
+
+### External Integration Concurrency
+
+ComfyUI monitoring runs as a separate asynchronous background task.
+
+HTTPX provides non-blocking HTTP communication with the monitored instance.
+
+MangoHud CSV parsing is delegated to a worker thread using
+`asyncio.to_thread`.
+
+Gaming import persistence uses asynchronous database operations.
+
+Gaming imports do not acquire the active hardware recorder state.
+
+The frontend generation store performs sequential status requests
+within each store instance to avoid overlapping polling requests.
+
+Multiple browser clients may independently request the current
+generation state without creating additional backend ComfyUI monitors.
 
 ## 22. Security and Deployment
 
@@ -1165,6 +1588,27 @@ Database files and benchmark exports may contain workstation information and use
 
 They should be handled as local application data.
 
+### Integration Security
+
+The default ComfyUI API address is:
+
+```text
+http://127.0.0.1:8188
+```
+
+The monitor uses read-only HTTP requests to inspect execution state.
+
+Gaming recording imports are restricted to the designated local
+recording directory.
+
+OBS overlays expose workstation telemetry and generation state
+through the local frontend.
+
+These integrations do not introduce authentication or authorization.
+
+Keep the backend, frontend and ComfyUI services restricted to trusted
+local environments.
+
 ## 23. Reliability and Validation
 
 The following scenarios have been validated during development:
@@ -1187,11 +1631,35 @@ The following scenarios have been validated during development:
 | SQLite integrity check | Passed |
 | Foreign key integrity check | Passed |
 
-These validations represent manual functional and persistence tests.
+Additional v0.3.0 validation:
+
+| Test | Result |
+|---|---|
+| MangoHud parser unit tests | Passed |
+| Gaming recording import | Passed |
+| Gaming sample persistence | Passed |
+| Gaming result persistence | Passed |
+| Gaming performance reports | Passed |
+| OBS hardware banner | Passed |
+| ComfyUI API connectivity | Passed |
+| ComfyUI history retrieval | Passed |
+| Generation duration calculation | Passed |
+| Cached node count extraction | Passed |
+| Automatic generation timer start | Passed |
+| Automatic generation timer stop | Passed |
+
+The core application validations represent manual functional and
+persistence tests.
+
+The MangoHud parser additionally includes automated unit tests.
 
 They do not constitute a comprehensive automated test suite.
 
-Real AI workload validation remains a separate milestone.
+ComfyUI generation timing has been validated with real image
+generation workflows.
+
+Controlled AI workload comparisons, representative gaming performance
+tests and extended integration edge-case validation remain ongoing.
 
 ## 24. Current Architectural Limitations
 
@@ -1210,6 +1678,20 @@ Real AI workload validation remains a separate milestone.
 - No authentication or remote deployment architecture.
 - No idempotency keys for benchmark creation requests.
 - No comprehensive automated test suite.
+- Manual MangoHud recording import.
+- No automatic duplicate gaming recording detection.
+- No gaming-specific export serialization.
+- No live gaming FPS or frametime stream.
+- Sampled gaming statistics rather than per-frame analysis.
+- Single monitored ComfyUI instance.
+- Estimated live generation timing.
+- Final timing depends on available execution history.
+- Multiple short executions may be missed between polling operations.
+- Missing history entries may prevent generation finalization.
+- No persistent ComfyUI execution history.
+- No automatic hardware recording synchronized with ComfyUI.
+- No automatic OBS recording or scene control.
+- Frontend development server required by the documented OBS setup.
 
 These limitations are acceptable for the current local workstation development scope but should be reviewed before expanding the application to larger workloads or remote environments.
 
@@ -1217,57 +1699,93 @@ These limitations are acceptable for the current local workstation development s
 
 The architecture is intended to evolve incrementally.
 
-### v0.3.0 — Performance Analytics
+### v0.3.0 — Gaming & OBS Integration
+
+Implemented extensions:
+
+- MangoHud recording parser.
+- Persistent gaming benchmark data.
+- Gaming performance reports.
+- Dedicated OBS telemetry overlays.
+- Independent ComfyUI monitoring service.
+- Automatic generation timing.
+
+### v0.4.0 — Automated AI Benchmarks
 
 Potential extensions:
 
-- Dedicated analytics services
-- Benchmark comparison
-- Time-weighted statistics
-- Performance efficiency indicators
-- Energy efficiency analysis
-- Workload trend analysis
-- Advanced historical visualization
+- Automatic ComfyUI benchmark creation.
+- Automatic hardware recording lifecycle.
+- Persistent generation history.
+- Workflow and model identification.
+- Workload parameter extraction.
+- Cold-start and warm-start profiles.
+- Automated benchmark profiles.
 
-### v0.4.0 — Hardware Comparison
-
-Potential extensions:
-
-- Multi-workstation data management
-- Benchmark import
-- Hardware comparison services
-- Hardware performance rankings
-- Comparative reporting
-
-### v0.5.0 — Automated Benchmarks
+### v0.5.0 — Performance Analytics
 
 Potential extensions:
 
-- Workload execution adapters
-- Automated benchmark profiles
-- AI application integrations
-- ComfyUI integration
-- Automated recording lifecycle
-- Workload execution metadata
+- Dedicated analytics services.
+- Benchmark comparison.
+- Time-weighted statistics.
+- Performance efficiency indicators.
+- Energy efficiency analysis.
+- Workload trend analysis.
+- Advanced historical visualization.
 
-Proposed architecture:
+### v0.6.0 — Hardware Comparison
+
+Potential extensions:
+
+- Multi-workstation data management.
+- Benchmark result import.
+- Hardware comparison services.
+- Hardware performance rankings.
+- Performance-to-cost analysis.
+- Comparative reporting.
+
+### v0.7.0 — Multi-Engine Integration
+
+Potential extensions:
+
+- Workload execution adapters.
+- Ollama inference benchmarks.
+- ACE-Step music generation benchmarks.
+- XTTS voice generation benchmarks.
+- Additional AI application integrations.
+- Unified automated benchmark profiles.
+
+### v1.0.0 — First Stable Release
+
+Potential extensions:
+
+- Production-ready deployment architecture.
+- Installation automation.
+- Comprehensive automated testing.
+- Stable API and data contracts.
+- Complete technical documentation.
+- Stable benchmark methodology.
+
+### Proposed Automated Benchmark Architecture
 
 ```mermaid
 flowchart TD
     UI["Benchmark Interface"]
     API["FastAPI"]
-    ORCH["Benchmark Orchestrator"]
+    ORCH["Future Benchmark Orchestrator"]
 
     subgraph Adapters["Future Workload Adapters"]
-        COMFY["ComfyUI"]
-        OLLAMA["Ollama"]
-        ACE["ACE-Step"]
-        XTTS["XTTS"]
+        COMFY["ComfyUI Adapter"]
+        OLLAMA["Ollama Adapter"]
+        ACE["ACE-Step Adapter"]
+        XTTS["XTTS Adapter"]
     end
 
     REC["Benchmark Recorder"]
-    ANALYTICS["Analytics Service"]
+    ANALYTICS["Future Analytics Service"]
     DB[("Benchmark Database")]
+    OBS["OBS Overlays"]
 
     UI --> API
     API --> ORCH
@@ -1281,15 +1799,22 @@ flowchart TD
     REC --> DB
     DB --> ANALYTICS
     ANALYTICS --> API
+    API --> OBS
 ```
 
-The proposed architecture is illustrative and is not implemented in v0.2.0.
+The proposed orchestration and analytics architecture is illustrative.
+
+The current v0.3.0 ComfyUI monitor observes execution state but does not
+implement automated workload execution or synchronized hardware recording.
 
 ## 26. Further Documentation
 
 - [Installation Guide](installation.md)
 - [User Guide](user-guide.md)
 - [Benchmark Methodology](benchmark-methodology.md)
+- [Gaming Integration](gaming.md)
+- [OBS Integration](obs-integration.md)
+- [ComfyUI Integration](comfyui-integration.md)
 - [Project README](../README.md)
 - [Changelog](../CHANGELOG.md)
 

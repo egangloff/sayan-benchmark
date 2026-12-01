@@ -1,12 +1,12 @@
 # Benchmark Methodology
 
-**SAYAN Benchmark — v0.2.0**
+**SAYAN Benchmark — v0.3.0**
 
 SAYAN Technology — AI Performance Lab
 
 ## 1. Purpose
 
-This document defines the methodology used by SAYAN Benchmark to measure, analyze and compare AI workstation performance.
+This document defines the methodology used by SAYAN Benchmark to measure, analyze and compare AI and gaming workstation performance.
 
 The objectives are to provide:
 
@@ -24,7 +24,7 @@ This methodology is an initial framework and will evolve as additional AI worklo
 
 ## 2. Benchmark Scope
 
-SAYAN Benchmark is designed to evaluate real-world AI workloads.
+SAYAN Benchmark is designed to evaluate real-world AI workloads and imported gaming performance recordings.
 
 Supported measurement scenarios include:
 
@@ -37,10 +37,11 @@ Supported measurement scenarios include:
 | Voice generation | XTTS |
 | Model training | PyTorch-based workflows |
 | Custom GPU workloads | User-defined applications |
+| Gaming | MangoHud CSV recordings |
 
 The current implementation records hardware performance independently of the application executing the workload.
 
-Direct workload execution and automated application integrations are planned for future versions.
+ComfyUI execution timing is monitored automatically through its HTTP API. Gaming recordings are imported from MangoHud. Direct workload execution and automatic synchronization of hardware recording with AI execution remain future work.
 
 ## 3. Measurement Principles
 
@@ -60,7 +61,7 @@ Comparable benchmarks should use equivalent execution conditions and measurement
 
 ### Independence
 
-Benchmark recording is performed by the SAYAN Benchmark backend independently of the monitored AI application.
+Manual hardware benchmark recording is performed independently of the monitored AI application. Gaming measurements originate from MangoHud; ComfyUI final timing originates from application history. Each source and measurement boundary must be identified.
 
 ### Accuracy
 
@@ -99,7 +100,9 @@ Additional hardware information should be documented manually when relevant:
 - CPU power configuration
 - Ambient temperature
 
-These additional properties are not all detected automatically in v0.2.0.
+These additional properties are not all detected automatically in v0.3.0.
+
+For gaming imports, distinguish the importing workstation profile from the original recording hardware metadata. They may describe different machines. Verify the actual test hardware before publishing results.
 
 ## 5. Reference Workstation
 
@@ -109,7 +112,7 @@ The initial SAYAN Technology reference workstation is the SAYAN AI Station.
 |---|---|
 | GPU | NVIDIA GeForce RTX 5090 |
 | VRAM | 32 GB |
-| GPU Power Limit | 600 W |
+| GPU Power Limit | 600 W (reference configuration; verify per run) |
 | CPU | Intel Core i7-14700K |
 | Physical CPU Cores | 20 |
 | Logical CPU Threads | 28 |
@@ -143,6 +146,8 @@ The following information should be recorded whenever applicable:
 - Custom node versions
 
 Software versions should remain consistent when comparing hardware configurations unless the software configuration itself is the subject of the benchmark.
+
+For gaming, additionally document game build, graphics API, operating system and kernel, Proton or Wine version where applicable, MangoHud version, graphics driver, resolution, graphics preset, ray tracing, upscaling mode, frame generation, VSync and frame rate limits.
 
 ## 7. Benchmark Categories
 
@@ -235,6 +240,12 @@ It can help establish:
 
 Idle measurements should not be interpreted as AI workload performance results.
 
+### 7.6 Gaming Startup and Gameplay
+
+Startup recordings include application initialization, loading screens and potentially shader compilation. They must be labeled separately from representative gameplay recordings.
+
+A gameplay benchmark should use a repeatable route, replay or built-in benchmark with defined start and end conditions. Record the scene, duration, settings and relevant cache conditions. Do not compare a startup capture with a gameplay capture as if they measure the same workload.
+
 ## 8. Benchmark Preparation
 
 Before starting a controlled benchmark:
@@ -311,7 +322,7 @@ CSV may also be exported for external statistical analysis.
 
 ## 10. Measurement Boundaries
 
-SAYAN Benchmark v0.2.0 uses manual recording controls.
+SAYAN Benchmark v0.3.0 uses manual recording controls for persistent hardware benchmarks. ComfyUI execution timing is monitored automatically and independently.
 
 The measured duration includes the interval between the backend recording start and stop operations.
 
@@ -331,7 +342,29 @@ The following measurements must not be treated as interchangeable:
 | Inference Time | Time spent performing the intended inference operation |
 | Output Processing Time | Time required to process, encode or save the output |
 
-Automated workload timing is planned for future versions.
+### 10.1 ComfyUI Timing
+
+The live timer starts when the backend detects a running prompt through queue polling. It uses a monotonic clock and is therefore an estimate; polling delay, HTTP latency and scheduling affect its accuracy.
+
+When execution history provides valid start and terminal timestamps, the final duration is calculated as:
+
+```text
+Execution duration (seconds) = (Terminal timestamp - Start timestamp) / 1000
+```
+
+ComfyUI timestamps are expressed in milliseconds. The final duration describes the application-reported execution interval, not queue waiting time or manual preparation. Millisecond display precision does not imply millisecond measurement accuracy.
+
+Record the prompt identifier, final status, duration and cached node count. Verify that the intended generation actually executed. A cached node count is contextual information, not a measure of computation saved or model residency.
+
+If timestamps are missing, the final duration is unavailable; a zero timer display is not evidence of instantaneous execution. Failed and interrupted workflows must not be counted as successful generations.
+
+The timer does not automatically persist generation history or start and stop hardware recording. Manually recorded hardware energy and duration may cover a different interval from the ComfyUI execution duration. Do not combine them into an execution-specific efficiency claim without documenting the boundaries.
+
+### 10.2 Gaming Timing
+
+MangoHud elapsed timestamps are normalized from nanoseconds to seconds. Imported duration is the final elapsed timestamp. This is the recording timeline, not necessarily time spent in active gameplay.
+
+The original recording interval, capture method and any loading or menu activity must be documented.
 
 ## 11. Hardware Sampling
 
@@ -363,6 +396,8 @@ Recorded peak values represent the highest observed measurements.
 They should not be described as guaranteed absolute hardware peaks.
 
 Very short workloads may require a higher sampling frequency or automated repeated execution to produce meaningful results.
+
+Gaming sampling is controlled by MangoHud, independently of the approximately one-second SAYAN hardware collector. The tested configuration uses a 100 ms logging interval. Actual sample spacing may vary. A sampled FPS log is not a complete per-frame trace.
 
 ## 12. Performance Metrics
 
@@ -448,6 +483,22 @@ Clock frequency changes may help identify different workload phases, power manag
 
 Frequency measurements alone are not sufficient to diagnose thermal throttling.
 
+### 12.9 Gaming FPS and Frametime
+
+FPS is reported in frames per second. Frametime is reported in milliseconds.
+
+Average sampled FPS is calculated as:
+
+```text
+Average sampled FPS = Sum of imported FPS samples / Sample count
+```
+
+Peak sampled FPS is the maximum imported FPS value. Neither statistic necessarily represents the true frame-count-based average or absolute peak across all rendered frames.
+
+Frametime charts help reveal fluctuations and potential stutter, but sampled values may miss brief events. Native MangoHud summary values are preserved separately with their original labels. Do not reinterpret native minimum or percentile values as conventional 1% or 0.1% lows without verifying their calculation method.
+
+Zero or missing GPU telemetry in an external recording may indicate unavailable instrumentation rather than zero hardware activity. Investigate discrepancies between native summary values and sampled statistics; do not silently substitute one for the other.
+
 ## 13. GPU Energy Consumption
 
 SAYAN Benchmark estimates GPU energy consumption using trapezoidal integration between consecutive recorded power measurements.
@@ -509,7 +560,7 @@ An external power meter is required to measure total workstation electricity con
 
 The following indicators are proposed for future SAYAN Benchmark analytics.
 
-They are not currently calculated automatically in v0.2.0.
+They are not currently calculated automatically in v0.3.0.
 
 ### Workload Throughput
 
@@ -764,6 +815,28 @@ Recommended performance indicators:
 
 Reference voice files should only be used and shared with appropriate authorization.
 
+### 17.6 Gaming — MangoHud
+
+Recommended metadata:
+
+```json
+{
+  "resolution": "1920x1080",
+  "quality": "Ultra",
+  "upscaling": "off",
+  "frame_generation": "off",
+  "capture_type": "gameplay"
+}
+```
+
+These values are illustrative, not a validated game configuration. Record the exact game version, scene or route, graphics API, ray tracing, frame rate limit, VSync, runtime versions, recording interval and capture duration.
+
+Prepare a repeatable gameplay sequence, start MangoHud logging at the defined boundary, execute the sequence, stop logging, and import the resulting CSV through the Gaming dashboard. Use a capture method verified in the target runtime; automatic startup logging is not a substitute for a gameplay capture.
+
+Review the FPS and frametime charts, sample count, duration, native summary and original hardware metadata. Preserve the original CSV and companion summary file when available.
+
+Recommended indicators are average sampled FPS, peak sampled FPS, frametime behavior and native summary metrics with verified definitions. Repeat equivalent captures and report variability. Gaming-specific exports and live FPS streaming are not implemented in this release.
+
 ## 18. Screen Recording and Monitoring Overhead
 
 SAYAN Benchmark can be used alongside OBS Studio to produce technical demonstrations and benchmark videos.
@@ -791,6 +864,8 @@ When recording a benchmark video, document:
 For controlled hardware comparisons, benchmarks without screen recording are recommended.
 
 Demonstration benchmarks and controlled performance benchmarks should be identified separately when their execution conditions differ.
+
+Dedicated OBS hardware and generation overlays are available in v0.3.0. Document whether these overlays, browser sources, preview rendering and screen capture were active. Keep OBS configuration and recording state consistent across comparison runs. Monitoring and browser rendering also have overhead even when video recording is disabled.
 
 ## 19. Benchmark Validation
 
@@ -823,6 +898,12 @@ Their recorded samples may still be useful for:
 
 Interrupted sessions preserve previously committed hardware samples but do not contain final aggregated performance statistics.
 
+### Integration Validation
+
+ComfyUI image generation timing and MangoHud CSV import have been functionally validated during development. The observed image execution durations and the imported game startup capture demonstrate integration behavior, not controlled comparative performance.
+
+Representative gameplay, long-running video timing and integration interruption edge cases require further validation. For gaming, successful import alone does not establish a valid gameplay benchmark. For ComfyUI, successful timer completion alone does not establish output quality or reproducibility.
+
 ## 20. Result Archiving
 
 Important benchmark results should be archived using the JSON export format.
@@ -840,7 +921,7 @@ benchmark-archive/
 └── output/
 ```
 
-The additional files are manually maintained and are not automatically generated by SAYAN Benchmark v0.2.0.
+The additional files are manually maintained and are not automatically generated by SAYAN Benchmark v0.3.0.
 
 Where practical, preserve:
 
@@ -854,14 +935,18 @@ Where practical, preserve:
 
 Model and input files should only be redistributed when their respective licenses and permissions allow it.
 
+For gaming, archive the original MangoHud CSV, companion summary (if present), capture metadata and game settings. The standard hardware JSON/CSV export does not serialize gaming-specific results in v0.3.0.
+
+For ComfyUI, manually preserve the prompt identifier, final status, execution duration, cached node count and relevant history events alongside the workflow and hardware benchmark export. Review workflow metadata for private information before sharing.
+
 ## 21. Publishing Benchmark Results
 
 Published SAYAN Technology benchmark reports should include:
 
 - Workstation configuration
 - Benchmark application version
-- AI application and model version
-- Workload definition
+- AI application and model version, or game version and graphics settings
+- Workload definition and measurement source
 - Execution conditions
 - Number of valid runs
 - Performance results
@@ -898,9 +983,16 @@ RTX 5090 — Wan 2.2 — I2V — Warm Start — Run 01
 
 Naming conventions should remain consistent across benchmark datasets.
 
+For gaming, use a consistent naming convention such as:
+
+```text
+RTX 5090 — Game Name — 1080p Ultra — Gameplay — Run 01
+RTX 5090 — Game Name — 1080p Ultra — Startup — Run 01
+```
+
 ## 23. Current Methodology Limitations
 
-SAYAN Benchmark v0.2.0 currently has the following limitations:
+SAYAN Benchmark v0.3.0 currently has the following limitations:
 
 - Manual benchmark start and stop.
 - Manual workload execution.
@@ -913,7 +1005,14 @@ SAYAN Benchmark v0.2.0 currently has the following limitations:
 - No automatic workload success verification.
 - No automatic output quality evaluation.
 - No automated statistical analysis of repeated runs.
-- No automatic collection of workload-specific performance metrics.
+- Limited automatic workload-specific metrics through ComfyUI timing and MangoHud imports.
+- ComfyUI live timing is estimated and final timing depends on available history.
+- No persistent ComfyUI execution history or automatic synchronized hardware recording.
+- Short consecutive ComfyUI executions may be missed.
+- Missing history entries may prevent generation finalization.
+- Gaming statistics are sample-based rather than complete per-frame measurements.
+- No gaming-specific export serialization or automatic duplicate import detection.
+- No validated cross-workstation gaming reference suite.
 - No built-in hardware comparison dashboard.
 - No standardized AI reference workload suite validated across multiple workstations.
 
@@ -923,31 +1022,37 @@ These limitations must be considered when interpreting and publishing benchmark 
 
 Future SAYAN Benchmark versions are expected to introduce:
 
-### v0.3.0 — Performance Analytics
+### v0.4.0 — Automated AI Benchmarks
 
-- Benchmark comparison
-- Statistical analysis
+- Automated recording boundaries and benchmark creation
+- Persistent execution metadata
+- Standardized workload profiles
+- Automatic iteration management
+- Improved reproducibility
+
+### v0.5.0 — Performance Analytics
+
+- Benchmark comparison and statistical analysis
 - Time-weighted performance metrics
-- Energy efficiency indicators
-- Workload throughput analysis
+- Energy efficiency and workload throughput analysis
 - Performance variability analysis
 
-### v0.4.0 — Hardware Comparison
+### v0.6.0 — Hardware Comparison
 
 - Cross-workstation benchmark datasets
 - Standardized hardware comparison profiles
-- Performance-to-cost analysis
-- Hardware performance rankings
-- Comparative reporting
+- Performance-to-cost analysis and comparative reporting
 
-### v0.5.0 — Automated Benchmarks
+### v0.7.0 — Multi-Engine Integration
 
-- Automated workload execution
-- Automated recording boundaries
-- Standardized workload profiles
-- Automatic iteration management
+- Additional AI application adapters
 - Application-specific performance metrics
-- Improved reproducibility
+- Unified benchmark profiles
+
+### v1.0.0 — First Stable Release
+
+- Stable methodology and data contracts
+- Expanded automated testing and reference workload validation
 
 The methodology will evolve alongside the application.
 
@@ -957,13 +1062,13 @@ Changes affecting benchmark comparability should be documented and versioned.
 
 | Property | Value |
 |---|---|
-| Methodology Version | 1.0 |
-| Application Version | 0.2.0 |
+| Methodology Version | 1.1 |
+| Application Version | 0.3.0 |
 | Organization | SAYAN Technology |
 | Laboratory | AI Performance Lab |
-| Status | Initial methodology — pending real AI workload validation |
+| Status | Integration validation completed for basic image timing and gaming import; controlled comparative validation ongoing |
 
-The initial methodology establishes the foundation for future SAYAN Technology hardware performance evaluations.
+This revised methodology establishes the foundation for future SAYAN Technology hardware performance evaluations.
 
 It is not currently an independently certified benchmarking standard.
 
@@ -972,6 +1077,9 @@ It is not currently an independently certified benchmarking standard.
 - [Installation Guide](installation.md)
 - [User Guide](user-guide.md)
 - [System Architecture](architecture.md)
+- [Gaming Integration](gaming.md)
+- [OBS Integration](obs-integration.md)
+- [ComfyUI Integration](comfyui-integration.md)
 - [Project README](../README.md)
 - [Changelog](../CHANGELOG.md)
 

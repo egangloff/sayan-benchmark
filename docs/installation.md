@@ -1,6 +1,6 @@
 # Installation Guide
 
-**SAYAN Benchmark — v0.2.0**
+**SAYAN Benchmark — v0.3.0**
 
 SAYAN Technology — AI Performance Lab
 
@@ -9,6 +9,8 @@ SAYAN Technology — AI Performance Lab
 This guide describes how to install, configure and run SAYAN Benchmark on a Linux workstation equipped with an NVIDIA GPU.
 
 SAYAN Benchmark runs locally and does not require cloud services, external databases or an internet connection during normal operation.
+
+Optional integrations support MangoHud gaming recordings, ComfyUI execution timing and OBS Studio overlays. Installing these integrations is not required for standard hardware monitoring.
 
 ## 2. System Requirements
 
@@ -45,7 +47,7 @@ nvidia-smi
 
 The command should display the detected GPU, driver version, memory usage, temperature and power consumption.
 
-If the command fails, install or repair the NVIDIA driver before continuing.
+If the command fails, diagnose the existing NVIDIA driver before continuing. Do not replace a working driver or modify an existing CUDA or PyTorch environment solely to install SAYAN Benchmark.
 
 A separate CUDA Toolkit installation is not required for SAYAN Benchmark hardware monitoring.
 
@@ -145,6 +147,7 @@ The backend uses the following main technologies:
 - Psutil
 - Pydantic
 - Rich
+- HTTPX
 
 The exact dependency versions are defined in `requirements.txt`.
 
@@ -174,7 +177,9 @@ Verify the current migration:
 alembic current
 ```
 
-The database contains workstation profiles, benchmark sessions, recorded hardware samples and aggregated performance results.
+The database contains workstation profiles, benchmark sessions, recorded hardware samples, aggregated performance results, imported gaming samples and gaming results.
+
+For an existing installation, complete active recordings, stop the backend and create a database backup (Section 12) before applying migrations. The v0.3.0 gaming migration is `dc3668f398bd`. Verify that `alembic current` reports the expected revision after upgrading.
 
 Do not delete the database unless you intentionally want to remove all stored benchmark data.
 
@@ -235,9 +240,10 @@ source .venv/bin/activate
 
 uvicorn api:app \
   --host 127.0.0.1 \
-  --port 8005 \
-  --reload
+  --port 8005
 ```
+
+For development only, `--reload` may be added. Automatic reloads can interrupt active recordings. Use a single Uvicorn worker.
 
 The backend is available at:
 
@@ -275,6 +281,7 @@ The default development configuration uses the following ports:
 |---|---|---|
 | FastAPI Backend | HTTP / WebSocket | 8005 |
 | Vite Frontend | HTTP | 5173 |
+| ComfyUI (optional) | HTTP | 8188 |
 
 The Vite development server proxies API and WebSocket requests to the FastAPI backend.
 
@@ -293,6 +300,102 @@ SAYAN Benchmark is currently intended for local use.
 
 The application does not provide authentication or authorization. Do not expose the backend or frontend directly to the public internet.
 
+### Optional Gaming Integration
+
+MangoHud records FPS and frametime externally. SAYAN Benchmark imports completed CSV recordings; it does not start MangoHud logging itself.
+
+Check the existing installation before installing additional packages:
+
+```bash
+command -v mangohud
+```
+
+If needed on Ubuntu, review the proposed package changes before installing:
+
+```bash
+apt-get -s install mangohud
+sudo apt install mangohud
+```
+
+Steam packages may provide their own MangoHud version. In particular, Steam Snap may use a bundled version rather than the system package.
+
+Create the recording and configuration directories:
+
+```bash
+mkdir -p "$HOME/Benchmarks/Gaming" "$HOME/.config/MangoHud"
+```
+
+In `~/.config/MangoHud/MangoHud.conf`, configure the following settings (merge with any existing configuration):
+
+```ini
+fps
+frametime
+output_folder=/home/YOUR_USER/Benchmarks/Gaming
+log_interval=100
+autostart_log=1
+log_duration=60
+```
+
+Replace `/home/YOUR_USER` with the actual absolute home directory. For compatible Steam games, a typical launch option is:
+
+```text
+mangohud %command%
+```
+
+Steam Snap and Proton configurations may require additional adjustments. Automatic logging captures the beginning of execution, which may include loading screens; it is a connectivity test rather than a representative gameplay benchmark.
+
+Verify the recording directory and import endpoint:
+
+```bash
+ls -lh "$HOME/Benchmarks/Gaming"
+curl -fsS http://127.0.0.1:8005/api/gaming/files
+```
+
+Open the Gaming view and import a completed CSV recording. Keep any matching native summary CSV alongside the recording.
+
+See [Gaming Integration](gaming.md) for detailed configuration and limitations.
+
+### Optional ComfyUI Integration
+
+Use an existing, working ComfyUI installation. No custom nodes or changes to its Python, CUDA or PyTorch environment are required.
+
+The default monitored address is `http://127.0.0.1:8188`. If a different address is needed, update the `ComfyUIMonitor` initialization in `api.py` and restart the SAYAN backend.
+
+Verify connectivity:
+
+```bash
+curl -fsS http://127.0.0.1:8188/system_stats
+curl -fsS http://127.0.0.1:8188/queue
+curl -fsS http://127.0.0.1:8005/api/comfyui/status
+```
+
+When ComfyUI is running and no execution has been detected, the status should report `connected: true` and `status: idle`. If ComfyUI is not running, an offline state is expected; standard hardware monitoring remains available.
+
+Submit a workflow and verify that the generation timer starts and stops automatically. Live elapsed time is estimated; the final duration is derived from execution history when timestamps are available.
+
+See [ComfyUI Integration](comfyui-integration.md).
+
+### Optional OBS Studio Integration
+
+Use an OBS Studio installation with Browser Source support. Verify that Browser Source is available in the Sources menu before installing or upgrading OBS.
+
+OBS Studio 32.2.0 was used in the reference environment. Other versions with Browser Source support may work. If upgrading OBS, back up existing scenes and profiles, review package changes and avoid modifying a working GPU driver or AI software environment.
+
+Start both SAYAN backend and frontend before adding Browser Sources.
+
+| Overlay | URL | Source Width | Source Height |
+|---|---|---:|---:|
+| Vertical telemetry | `http://localhost:5173/overlay` | 340 | 600 |
+| Horizontal telemetry | `http://localhost:5173/overlay?layout=horizontal` | 1120 | 260 |
+| Full HD banner | `http://localhost:5173/overlay?layout=banner` | 1920 | 200 |
+| Generation timer | `http://localhost:5173/overlay/generation` | 420 | 140 |
+
+Use 30 FPS for the generation timer. On a 1920 × 1080 canvas, the recommended banner position is X=0, Y=880 and timer position is X=1480, Y=20, with top-left alignment.
+
+On GNOME Wayland, use a PipeWire screen or window capture for the ComfyUI interface. The dedicated telemetry overlays remain Browser Sources.
+
+See [OBS Integration](obs-integration.md) for detailed scene configuration.
+
 ## 11. Installation Verification
 
 ### Backend Health Check
@@ -301,7 +404,7 @@ The application does not provide authentication or authorization. Do not expose 
 curl http://127.0.0.1:8005/api/health
 ```
 
-The endpoint should return a successful HTTP response.
+The endpoint should return a successful HTTP response. For the finalized v0.3.0 release, the reported version should be `0.3.0`.
 
 ### Hardware Metrics
 
@@ -343,7 +446,7 @@ Open the web interface and verify:
 - Workstation information is displayed.
 - Hardware metrics update automatically.
 - Performance charts are populated.
-- Monitoring, Benchmark and Results navigation works.
+- Monitoring, Benchmark, Gaming and Results navigation works.
 - A test benchmark can be created, recorded and completed.
 
 ## 12. Database Backup
@@ -364,7 +467,7 @@ from datetime import datetime
 timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
 destination = f"backups/sayan-{timestamp}.db"
 
-with sqlite3.connect("data/sayan.db") as source:
+with sqlite3.connect("file:data/sayan.db?mode=ro", uri=True) as source:
     with sqlite3.connect(destination) as backup:
         source.backup(backup)
 
@@ -522,6 +625,18 @@ pnpm build
 
 Ensure that the installed Node.js version is compatible with the project's Vite version.
 
+### Gaming Recordings Not Listed
+
+Verify that the recording is a completed CSV file in `~/Benchmarks/Gaming` under the backend user's home directory. Summary CSV files are not listed as standalone recordings.
+
+### ComfyUI Timer Offline
+
+Check both the ComfyUI queue endpoint and the SAYAN status endpoint. If the frontend proxy reports connection refused on port 8005, start the SAYAN backend before troubleshooting ComfyUI itself.
+
+### OBS Browser Source Blank
+
+Open the overlay URL in a normal browser. Verify that Vite and the backend are running and that OBS has Browser Source support. Check the configured source dimensions and refresh the browser source if necessary.
+
 ## 15. Operational Limitations
 
 - Run the backend with a single Uvicorn worker.
@@ -531,12 +646,19 @@ Ensure that the installed Node.js version is compatible with the project's Vite 
 - Hardware samples are collected approximately once per second.
 - The application is designed for local operation.
 - The current installation procedure is intended for development and local workstation use.
+- Gaming recordings are imported manually.
+- ComfyUI monitoring is limited to one instance and does not persist generation history.
+- Automatic hardware recording synchronized with ComfyUI is not implemented.
+- The documented OBS setup requires the running frontend and backend.
 
 ## 16. Further Documentation
 
 - [User Guide](user-guide.md)
 - [System Architecture](architecture.md)
 - [Benchmark Methodology](benchmark-methodology.md)
+- [Gaming Integration](gaming.md)
+- [OBS Integration](obs-integration.md)
+- [ComfyUI Integration](comfyui-integration.md)
 - [Project README](../README.md)
 - [Changelog](../CHANGELOG.md)
 

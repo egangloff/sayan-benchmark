@@ -1,10 +1,13 @@
+
 # SAYAN Benchmark
 
 **SAYAN Technology — AI Performance Lab**
 
-A local hardware monitoring, benchmarking and performance analysis tool designed for AI workstations.
+A local hardware monitoring, benchmarking and performance analysis platform designed for AI and gaming workstations.
 
-SAYAN Benchmark provides real-time hardware monitoring, persistent benchmark sessions, historical performance analysis and structured data exports through a terminal dashboard and a modern web interface.
+SAYAN Benchmark combines real-time hardware telemetry, persistent benchmark sessions, gaming performance analysis, automatic ComfyUI generation timing and dedicated OBS overlays.
+
+**Current version: v0.3.0 — Gaming & OBS Integration**
 
 ## Features
 
@@ -41,7 +44,43 @@ SAYAN Benchmark provides real-time hardware monitoring, persistent benchmark ses
 - Estimated GPU energy consumption in watt-hours
 - Historical performance charts
 - Recorded sample analysis
-- JSON and CSV exports
+- JSON and CSV exports for hardware benchmarks
+
+### Gaming Benchmarks
+
+- MangoHud CSV recording import
+- Native MangoHud summary import
+- Persistent gaming benchmark history
+- Game and graphics configuration metadata
+- Average and peak sampled FPS
+- Historical FPS charts
+- Historical frametime charts
+- Gaming hardware metadata
+- Dedicated gaming performance reports
+
+### OBS Integration
+
+- Dedicated browser-source overlays
+- Transparent backgrounds
+- Vertical hardware telemetry layout
+- Horizontal hardware telemetry layout
+- Full HD hardware telemetry banner
+- Independent ComfyUI generation timer
+- Automatic backend reconnection
+- Real-time performance visualization during video recording
+
+### ComfyUI Integration
+
+- Automatic generation detection
+- Automatic timer start and stop
+- Live elapsed-time estimation
+- Final execution duration from ComfyUI history
+- Cached node count reporting
+- Generation status monitoring
+- Connection status monitoring
+- Error and interruption status handling
+- Independent OBS generation timer overlay
+- No ComfyUI custom nodes required
 
 ### Workstation Management
 
@@ -51,7 +90,7 @@ SAYAN Benchmark provides real-time hardware monitoring, persistent benchmark ses
 - System memory capacity
 - Operating system identification
 - Persistent workstation profiles
-- Historical hardware information associated with benchmark sessions
+- Historical hardware configuration tracking
 
 ### Reliability
 
@@ -62,6 +101,7 @@ SAYAN Benchmark provides real-time hardware monitoring, persistent benchmark ses
 - Automatic backend connection recovery
 - Interrupted session detection
 - Preservation of recorded samples after interruption
+- Independent ComfyUI monitoring service
 
 ## Technology Stack
 
@@ -76,17 +116,36 @@ SAYAN Benchmark provides real-time hardware monitoring, persistent benchmark ses
 | NVIDIA NVML | Chart.js |
 | Psutil | Lucide Icons |
 | Rich | WebSocket |
-| Uvicorn | pnpm |
+| HTTPX | pnpm |
+| Uvicorn | |
+
+### External Integrations
+
+| Integration | Purpose |
+|---|---|
+| MangoHud | Gaming performance recording |
+| OBS Studio | Video recording and telemetry overlays |
+| ComfyUI | Automatic AI generation timing |
 
 ## Requirements
 
+### Core Application
+
 - Linux workstation
 - NVIDIA GPU with compatible drivers and NVML support
-- Python 3
+- Python 3.11 or later
 - Node.js compatible with the project's Vite version
 - pnpm
 
-The application is currently developed and tested on Ubuntu 24.04 LTS.
+The application is developed and tested on Ubuntu 24.04 LTS.
+
+### Optional Integrations
+
+- MangoHud for gaming benchmarks
+- OBS Studio with Browser Source support
+- ComfyUI with its HTTP API enabled
+
+These integrations are optional and are not required for standard hardware monitoring.
 
 ## Installation
 
@@ -105,6 +164,8 @@ Initialize or update the database:
 ```bash
 alembic upgrade head
 ```
+
+Back up existing benchmark data before applying database migrations.
 
 ### Frontend
 
@@ -126,9 +187,11 @@ python main.py
 
 Press `Ctrl+C` to exit.
 
+The terminal dashboard is independent of the web application and is not required for OBS integration.
+
 ### Web Dashboard
 
-Start the backend and frontend in two separate terminals.
+Start the backend and frontend in separate terminals.
 
 **Terminal 1 — Backend**
 
@@ -149,46 +212,132 @@ cd ~/www/sayan-benchmark/frontend
 pnpm dev
 ```
 
-Open http://localhost:5173/
+Open:
+
+http://localhost:5173/
 
 ### Web Interface
 
-The web interface provides three main sections.
-
 | Section | Description |
 |---|---|
-| Monitoring | Real-time hardware metrics and performance charts |
+| Monitoring | Real-time hardware metrics and charts |
 | Benchmark | Configure, start and stop benchmark sessions |
-| Results | Browse, analyze, edit, delete and export historical benchmarks |
+| Gaming | Import and analyze MangoHud recordings |
+| Results | Browse and analyze historical hardware benchmarks |
 
-### Running a Benchmark
+### Running a Hardware Benchmark
 
 1. Open the Benchmark section.
 2. Enter a benchmark name, AI model and task.
 3. Configure workload parameters using JSON.
 4. Add optional notes.
 5. Start the benchmark.
-6. Execute the AI workload.
+6. Execute the workload.
 7. Stop the benchmark when the workload completes.
 8. Review the performance report.
 9. Export the results as JSON or CSV.
 
-Benchmark recording runs independently of the browser. Refreshing or closing the web interface does not stop an active recording while the backend remains operational.
+Benchmark recording runs independently of the browser while the backend remains operational.
+
+### Importing a Gaming Benchmark
+
+1. Configure MangoHud recording.
+2. Execute the game and record a performance session.
+3. Save the CSV recording in the import directory.
+4. Open the Gaming section.
+5. Select the recording to import.
+6. Enter the game name and graphics configuration.
+7. Import the recording.
+8. Review FPS and frametime performance reports.
+
+The default import directory is:
+
+```text
+~/Benchmarks/Gaming/
+```
+
+Native MangoHud summary files are imported automatically when a matching summary file is available.
+
+### OBS Overlays
+
+Add a Browser Source in OBS using one of the following URLs.
+
+| Layout | URL | Source Size |
+|---|---|---|
+| Vertical | `/overlay` | 340 × 600 |
+| Horizontal | `/overlay?layout=horizontal` | 1120 × 260 |
+| Full HD Banner | `/overlay?layout=banner` | 1920 × 200 |
+| Generation Timer | `/overlay/generation` | 420 × 140 |
+
+All URLs use the frontend base address:
+
+```text
+http://localhost:5173
+```
+
+Recommended Browser Source frame rate: 30 FPS.
+
+#### Recommended Full HD Scene
+
+For a 1920 × 1080 OBS canvas:
+
+| Source | X | Y | Width | Height |
+|---|---:|---:|---:|---:|
+| Hardware Banner | 0 | 880 | 1920 | 200 |
+| Generation Timer | 1480 | 20 | 420 | 140 |
+
+The backend and frontend must remain operational while OBS uses the overlays.
+
+### ComfyUI Generation Timer
+
+The default ComfyUI API address is:
+
+```text
+http://127.0.0.1:8188
+```
+
+SAYAN Benchmark automatically monitors the ComfyUI execution queue and history.
+
+To use the generation timer:
+
+1. Start ComfyUI.
+2. Start SAYAN Benchmark.
+3. Open the generation timer overlay in OBS.
+4. Execute a ComfyUI workflow.
+5. Observe the timer starting automatically.
+6. Review the final execution duration.
+
+The timer remains visible after completion and resets when a new generation is detected.
+
+| Status | Description |
+|---|---|
+| Offline | ComfyUI or the monitoring API is unavailable |
+| Waiting | Waiting for a generation |
+| Generating | Workflow execution detected |
+| Completed | Workflow completed successfully |
+| Error | Workflow execution failed |
+| Interrupted | Workflow execution was interrupted |
+
+Live timing is estimated from queue detection.
+
+Final execution duration is calculated from ComfyUI execution history timestamps when available.
+
+Generation timing does not automatically create a persistent hardware benchmark session.
 
 ## Benchmark Methodology
 
-SAYAN Benchmark supports manual performance measurement for different AI workloads.
+### AI Workloads
 
 | Benchmark Type | Description |
 |---|---|
 | Cold Start | Workload execution including initial model loading |
-| Warm Start | Workload execution with models already fully or partially loaded |
+| Warm Start | Execution with models already fully or partially loaded |
 | Full Startup | Measurement including AI service initialization |
 | Custom Workload | User-defined hardware performance measurement |
 
-For reproducible results, workload parameters, model versions, hardware configuration and execution conditions should be documented.
+For reproducible results, document model versions, workload parameters, hardware configuration and execution conditions.
 
-### Example Benchmark Parameters
+### Example AI Benchmark Parameters
 
 ```json
 {
@@ -200,6 +349,24 @@ For reproducible results, workload parameters, model versions, hardware configur
   "batch_size": 1
 }
 ```
+
+### Gaming Workloads
+
+Gaming benchmark comparisons should use consistent:
+
+- Game versions
+- Graphics presets
+- Rendering resolutions
+- Upscaling settings
+- Frame generation settings
+- Frame rate limits
+- Gameplay scenarios
+- Recording durations
+- Driver versions
+
+Startup and loading-screen recordings should be distinguished from actual gameplay recordings.
+
+Sampled FPS statistics are not equivalent to per-frame performance measurements.
 
 ## API Endpoints
 
@@ -227,11 +394,11 @@ Interactive API documentation: http://localhost:8005/docs
 | DELETE | `/api/benchmarks/{id}` | Delete a benchmark |
 | POST | `/api/benchmarks/{id}/start` | Start recording |
 | POST | `/api/benchmarks/{id}/stop` | Stop recording |
-| GET | `/api/benchmarks/{id}/results` | Retrieve performance statistics |
-| GET | `/api/benchmarks/{id}/samples` | Retrieve recorded samples |
-| GET | `/api/benchmarks/{id}/export` | Export benchmark data |
+| GET | `/api/benchmarks/{id}/results` | Retrieve hardware statistics |
+| GET | `/api/benchmarks/{id}/samples` | Retrieve hardware samples |
+| GET | `/api/benchmarks/{id}/export` | Export hardware benchmark data |
 
-Supported export formats:
+Supported hardware benchmark export formats:
 
 ```text
 /api/benchmarks/{id}/export?format=json
@@ -246,6 +413,43 @@ Supported export formats:
 | GET | `/api/workstations/current` | Detect the current workstation |
 | GET | `/api/workstations/{id}` | Retrieve workstation information |
 
+### Gaming
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/gaming/files` | List available CSV recordings |
+| POST | `/api/gaming/import` | Import a gaming recording |
+| GET | `/api/gaming/{id}/results` | Retrieve gaming statistics |
+| GET | `/api/gaming/{id}/samples` | Retrieve gaming samples |
+
+Gaming benchmark metadata and deletion use the standard benchmark API.
+
+### ComfyUI
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/comfyui/status` | Current generation and connection status |
+
+Example completed generation response:
+
+```json
+{
+  "connected": true,
+  "status": "completed",
+  "prompt_id": "example-prompt-id",
+  "started_at": 1796122665.449,
+  "finished_at": 1796122668.822,
+  "elapsed": 3.373,
+  "duration": 3.373,
+  "queue_running": 0,
+  "queue_pending": 0,
+  "cached_nodes": 5,
+  "error": null
+}
+```
+
+All timestamps and durations exposed by the monitoring API are expressed in seconds.
+
 ## Data Storage
 
 Benchmark data is stored locally in SQLite.
@@ -254,18 +458,20 @@ Benchmark data is stored locally in SQLite.
 data/sayan.db
 ```
 
-The database contains four main tables:
-
 | Table | Description |
 |---|---|
 | `workstations` | Detected hardware configurations |
 | `benchmarks` | Benchmark session metadata |
 | `benchmark_samples` | Recorded hardware measurements |
-| `benchmark_results` | Aggregated performance statistics |
+| `benchmark_results` | Aggregated hardware statistics |
+| `gaming_samples` | Imported FPS and frametime measurements |
+| `gaming_results` | Aggregated gaming statistics and metadata |
 
-Database schema migrations are managed using Alembic.
+Database migrations are managed using Alembic.
 
-Local database files are excluded from version control.
+Local database files and database backups are excluded from version control.
+
+ComfyUI monitoring state is currently maintained in memory.
 
 ## Project Structure
 
@@ -279,7 +485,6 @@ sayan-benchmark/
 ├── README.md
 ├── CHANGELOG.md
 ├── data/
-│   └── sayan.db
 ├── database/
 │   ├── connection.py
 │   └── models.py
@@ -290,19 +495,30 @@ sayan-benchmark/
 │   └── memory.py
 ├── routers/
 │   ├── benchmark.py
-│   └── workstation.py
+│   ├── workstation.py
+│   ├── gaming.py
+│   └── comfyui.py
 ├── schemas/
-│   └── benchmark.py
+│   ├── benchmark.py
+│   ├── gaming.py
+│   └── comfyui.py
 ├── services/
 │   ├── benchmark.py
 │   ├── recorder.py
 │   ├── hardware.py
-│   └── export.py
+│   ├── export.py
+│   ├── gaming.py
+│   ├── mangohud_parser.py
+│   └── comfyui.py
+├── tests/
 ├── docs/
 │   ├── installation.md
 │   ├── user-guide.md
 │   ├── architecture.md
-│   └── benchmark-methodology.md
+│   ├── benchmark-methodology.md
+│   ├── gaming.md
+│   ├── obs-integration.md
+│   └── comfyui-integration.md
 └── frontend/
     ├── src/
     │   ├── components/
@@ -332,6 +548,36 @@ sayan-benchmark/
 | RAM | 64 GB DDR5 |
 | OS | Ubuntu 24.04.5 LTS |
 
+## Testing
+
+### Backend Unit Tests
+
+From the project root:
+
+```bash
+source .venv/bin/activate
+python -m unittest discover -s tests -v
+```
+
+### Frontend Build
+
+```bash
+cd frontend
+pnpm build
+```
+
+### API Health Check
+
+```bash
+curl -s http://localhost:8005/api/health
+```
+
+### ComfyUI Integration Check
+
+```bash
+curl -s http://localhost:8005/api/comfyui/status
+```
+
 ## Validation
 
 The following functionality has been tested:
@@ -342,26 +588,53 @@ The following functionality has been tested:
 - JSON and CSV exports
 - Automatic workstation detection
 - Browser reload during recording
-- Data persistence after backend restart
+- Database persistence after backend restart
 - Interrupted benchmark recovery
 - SQLite database integrity
 - Foreign key integrity
 - Automatic backend reconnection
+- MangoHud CSV parsing
+- Gaming recording import
+- Gaming performance reports
+- OBS hardware telemetry overlays
+- ComfyUI connection monitoring
+- ComfyUI execution duration retrieval
+- Automatic generation timer start and stop in OBS
 
-Real AI workload performance validation is planned using production workflows.
+Extended workload comparisons and integration edge-case validation remain ongoing.
 
 ## Current Limitations
 
-- One active benchmark session at a time.
+### Core Application
+
+- One active hardware benchmark session at a time.
 - The backend must run with a single worker.
 - Hardware measurements are collected approximately once per second.
-- Short hardware utilization or power peaks may occur between samples.
-- GPU energy consumption is estimated from recorded GPU power measurements between the first and last samples.
+- Short hardware performance peaks may occur between samples.
+- GPU energy consumption is estimated from recorded power measurements.
 - Total workstation energy consumption is not measured.
-- Benchmark start and stop operations are currently manual.
-- Interrupted sessions preserve recorded samples but do not generate final aggregated statistics.
-- GPU monitoring currently targets a single NVIDIA GPU.
-- The application is intended for local use and does not currently provide authentication.
+- Hardware benchmark start and stop operations are manual.
+- Interrupted sessions do not generate final aggregated statistics.
+- GPU monitoring targets a single NVIDIA GPU.
+- The application is intended for local use without authentication.
+
+### Gaming
+
+- Gaming recordings require manual CSV import.
+- Direct MangoHud logging control is not supported.
+- Sampled FPS statistics are not equivalent to per-frame statistics.
+- Native summary accuracy depends on the source recording.
+- Gaming-specific exports are not yet implemented.
+
+### ComfyUI
+
+- Only one local ComfyUI instance is monitored.
+- Live generation timing is estimated.
+- Final duration depends on available history timestamps.
+- Very short consecutive generations may be missed.
+- Generation progress percentage is not available.
+- Generation timing is not persisted in the database.
+- Automatic hardware benchmark recording is not yet implemented.
 
 ## Documentation
 
@@ -369,6 +642,9 @@ Real AI workload performance validation is planned using production workflows.
 - [User Guide](docs/user-guide.md)
 - [System Architecture](docs/architecture.md)
 - [Benchmark Methodology](docs/benchmark-methodology.md)
+- [Gaming Integration](docs/gaming.md)
+- [OBS Integration](docs/obs-integration.md)
+- [ComfyUI Integration](docs/comfyui-integration.md)
 - [Changelog](CHANGELOG.md)
 
 ## Roadmap
@@ -390,14 +666,33 @@ Real AI workload performance validation is planned using production workflows.
 - [x] Peak and average performance metrics
 - [x] GPU energy consumption tracking
 - [x] JSON and CSV exports
-- [x] Benchmark session interface
 - [x] Benchmark history
 - [x] Automatic workstation detection
 - [x] Persistence and recovery tests
-- [x] Real AI workload validation
-- [x] Documentation and release
 
-### v0.3.0 — Performance Analytics
+### v0.3.0 — Gaming & OBS Integration
+
+- [x] MangoHud CSV parser
+- [x] Gaming benchmark import
+- [x] Persistent gaming results
+- [x] FPS and frametime analysis
+- [x] Gaming performance dashboard
+- [x] OBS hardware telemetry overlays
+- [x] ComfyUI generation monitoring
+- [x] Automatic generation timer
+- [x] OBS generation timer overlay
+
+### v0.4.0 — Automated AI Benchmarks
+
+- [ ] Automatic hardware benchmark recording
+- [ ] Automatic ComfyUI benchmark creation
+- [ ] Workflow identification
+- [ ] Model and parameter extraction
+- [ ] Persistent generation history
+- [ ] Cold Start and Warm Start profiles
+- [ ] Automated benchmark profiles
+
+### v0.5.0 — Performance Analytics
 
 - [ ] Advanced performance statistics
 - [ ] Benchmark comparison
@@ -406,7 +701,7 @@ Real AI workload performance validation is planned using production workflows.
 - [ ] Advanced historical charts
 - [ ] Workload performance trends
 
-### v0.4.0 — Hardware Comparison
+### v0.6.0 — Hardware Comparison
 
 - [ ] Multi-workstation comparison
 - [ ] Hardware performance rankings
@@ -414,16 +709,13 @@ Real AI workload performance validation is planned using production workflows.
 - [ ] Benchmark result import
 - [ ] Comparative performance reports
 
-### v0.5.0 — Automated Benchmarks
+### v0.7.0 — Multi-Engine Integration
 
-- [ ] Automated workload execution
-- [ ] ComfyUI integration
-- [ ] FLUX image generation benchmarks
-- [ ] Wan video generation benchmarks
 - [ ] Ollama inference benchmarks
 - [ ] ACE-Step music generation benchmarks
 - [ ] XTTS voice generation benchmarks
-- [ ] Automated benchmark profiles
+- [ ] Additional AI engine integrations
+- [ ] Unified automated benchmark profiles
 
 ### v1.0.0 — First Stable Release
 
@@ -432,16 +724,6 @@ Real AI workload performance validation is planned using production workflows.
 - [ ] Installation automation
 - [ ] Complete documentation
 - [ ] Stable benchmark methodology
-
-## Current Version
-
-**v0.2.0 — Benchmark Sessions (Pre-release)**
-
-The current development version provides persistent benchmark sessions, automatic hardware detection, real-time recording, historical performance reports, structured data exports and automatic recovery after backend interruption.
-
-Persistence and recovery tests have been completed successfully.
-
-Real AI workload validation and release documentation are the remaining milestones before the official v0.2.0 release.
 
 ## License
 

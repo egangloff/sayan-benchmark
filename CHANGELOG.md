@@ -4,7 +4,112 @@ All notable changes to SAYAN Benchmark will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+
 ## [Unreleased]
+
+### Planned
+
+- Automatic benchmark recording for ComfyUI generations.
+- Automatic workload identification.
+- Cold Start and Warm Start benchmark profiles.
+- Advanced performance analytics.
+- Benchmark comparison and energy efficiency indicators.
+
+## [0.3.0] — Gaming & OBS Integration — 2026-12-01
+
+### Added
+
+#### Gaming Benchmarks
+
+- MangoHud CSV recording import.
+- MangoHud recording parser with input validation.
+- Native MangoHud summary import.
+- Persistent gaming samples and performance results.
+- Gaming benchmark management API.
+- Dedicated Gaming dashboard.
+- Gaming recording import interface.
+- Game configuration and benchmark metadata.
+- Historical FPS and frametime charts.
+- Average and peak sampled FPS statistics.
+- Gaming hardware metadata display.
+- Gaming benchmark deletion.
+
+#### OBS Integration
+
+- Dedicated browser-source hardware monitoring overlays.
+- Vertical, horizontal and Full HD banner layouts.
+- Transparent overlay backgrounds.
+- Real-time GPU utilization, temperature and clock speed.
+- Real-time VRAM usage and GPU power consumption.
+- Real-time CPU utilization and frequency.
+- Real-time system memory usage.
+- Automatic backend reconnection.
+- Independent overlay routes without dashboard navigation.
+
+#### ComfyUI Integration
+
+- Independent asynchronous ComfyUI monitoring service.
+- Automatic generation detection through the ComfyUI API.
+- Automatic generation timer start and stop.
+- Live elapsed-time estimation.
+- Final execution duration calculated from ComfyUI history timestamps.
+- Cached node count reporting.
+- Generation status and connection monitoring.
+- Generation error and interruption status handling.
+- Dedicated ComfyUI status API endpoint.
+- Independent OBS generation timer overlay.
+- Smooth frontend timer updates between API requests.
+
+#### Database
+
+- Gaming sample storage.
+- Gaming result storage.
+- Alembic migration for gaming benchmark tables.
+- Foreign key constraints and cascading deletion.
+
+### Changed
+
+- Extended the application navigation with a Gaming section.
+- Separated gaming reports from standard hardware benchmark reports.
+- Extended the FastAPI lifespan with ComfyUI monitoring.
+- Added dedicated overlay rendering mode.
+- Excluded local database backups from version control.
+
+### Fixed
+
+- Duplicate FastAPI router registration.
+- Inconsistent API health version reporting.
+
+### Validation
+
+- MangoHud CSV parser unit tests.
+- Gaming recording import API.
+- Gaming sample and result persistence.
+- SQLite database integrity and foreign key integrity.
+- Gaming dashboard and performance reports.
+- OBS hardware telemetry overlay.
+- ComfyUI connection and generation detection.
+- ComfyUI execution duration retrieval.
+- Automatic generation timer start and stop in OBS.
+
+### Known Limitations
+
+- Gaming benchmarks require manual MangoHud CSV import.
+- Direct MangoHud logging control is not supported.
+- Sampled FPS statistics are not equivalent to per-frame statistics.
+- Native MangoHud summary values depend on the source recording.
+- Startup recordings may not represent actual gameplay performance.
+- Gaming-specific JSON and CSV exports are not yet implemented.
+- Live ComfyUI generation timing is estimated.
+- Final generation duration depends on available ComfyUI history timestamps.
+- Multiple short generations between polling intervals may be missed.
+- ComfyUI generation progress percentage is not available.
+- Automatic hardware benchmark recording during ComfyUI generation is not yet implemented.
+- ComfyUI generation timing is not persisted in the database.
+- Only one local ComfyUI instance is monitored.
+- Automated ComfyUI edge-case validation remains pending.
+- The application is intended for local use without authentication.
+
 
 ### Planned
 
