@@ -4,6 +4,8 @@ import MonitoringView from '../views/MonitoringView.vue'
 import BenchmarkView from '../views/BenchmarkView.vue'
 import ResultsView from '../views/ResultsView.vue'
 import BenchmarkDetailView from '../views/BenchmarkDetailView.vue'
+import GamingView from '../views/GamingView.vue'
+import GamingDetailView from '../views/GamingDetailView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -28,6 +30,17 @@ const router = createRouter({
       path: '/results/:id',
       name: 'benchmark-detail',
       component: BenchmarkDetailView,
+      props: true,
+    },
+    {
+      path: '/gaming',
+      name: 'gaming',
+      component: GamingView,
+    },
+    {
+      path: '/gaming/:id',
+      name: 'gaming-detail',
+      component: GamingDetailView,
       props: true,
     },
   ],

@@ -113,7 +113,12 @@ async function loadBenchmarks() {
   error.value = null
 
   try {
-    benchmarks.value = await benchmarkApi.list()
+    const items = await benchmarkApi.list()
+
+    benchmarks.value = items.filter(
+      benchmark => benchmark.task !== 'gaming',
+    )
+    
   } catch (err) {
     setError(err)
   } finally {
