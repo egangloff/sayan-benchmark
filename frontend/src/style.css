@@ -14,3 +14,17 @@ body {
   min-width: 320px;
   min-height: 100vh;
 }
+
+/* OBS browser source */
+
+html.overlay-mode,
+html.overlay-mode body,
+html.overlay-mode #app {
+  background: transparent !important;
+}
+
+html.overlay-mode body {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}

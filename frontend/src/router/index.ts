@@ -6,6 +6,8 @@ import ResultsView from '../views/ResultsView.vue'
 import BenchmarkDetailView from '../views/BenchmarkDetailView.vue'
 import GamingView from '../views/GamingView.vue'
 import GamingDetailView from '../views/GamingDetailView.vue'
+import OverlayView from '../views/OverlayView.vue'
+import GenerationOverlayView from '../views/GenerationOverlayView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -42,6 +44,16 @@ const router = createRouter({
       name: 'gaming-detail',
       component: GamingDetailView,
       props: true,
+    },
+    {
+      path: '/overlay',
+      name: 'overlay',
+      component: OverlayView,
+    },
+    {
+      path: '/overlay/generation',
+      name: 'generation-overlay',
+      component: GenerationOverlayView,
     },
   ],
 })
