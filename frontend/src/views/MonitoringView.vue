@@ -9,7 +9,7 @@ import {
   Zap,
   Cpu,
   Server,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 import MetricCard from '../components/MetricCard.vue'
 import PerformanceChart from '../components/PerformanceChart.vue'

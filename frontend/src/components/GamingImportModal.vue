@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
-import { X, Upload, RefreshCw } from 'lucide-vue-next'
+import { X, Upload, RefreshCw } from '@lucide/vue'
 
 import { useGamingStore } from '../stores/gaming'
 

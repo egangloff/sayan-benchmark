@@ -10,7 +10,7 @@ import {
   Database,
   Cpu,
   AlertTriangle,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 import { useGamingStore } from '../stores/gaming'
 

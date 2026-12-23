@@ -6,7 +6,7 @@ import {
   Timer,
   ChartNoAxesCombined,
   Gamepad2,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 import { useMonitoringStore } from '../stores/monitoring'
 

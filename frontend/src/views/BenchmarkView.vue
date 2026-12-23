@@ -15,7 +15,7 @@ import {
   WifiOff,
   RefreshCw,
   Workflow,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 import MetricCard from '../components/MetricCard.vue'
 import AutoRecordPanel from '../components/AutoRecordPanel.vue'

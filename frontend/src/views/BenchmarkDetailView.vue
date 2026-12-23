@@ -18,7 +18,7 @@ import {
   FileSpreadsheet,
   Database,
   RefreshCw,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 import ResultCard from '../components/ResultCard.vue'
 import BenchmarkChart from '../components/BenchmarkChart.vue'
