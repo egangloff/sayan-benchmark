@@ -9,11 +9,74 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Planned
 
-- Automatic benchmark recording for ComfyUI generations.
 - Automatic workload identification.
 - Cold Start and Warm Start benchmark profiles.
 - Advanced performance analytics.
 - Benchmark comparison and energy efficiency indicators.
+
+## [0.4.0] — Automatic Benchmark Recording — 2026-12-23
+
+### Added
+
+#### ComfyUI Automatic Benchmark Recording
+
+- Automatic hardware benchmark recording for ComfyUI generations.
+- Dedicated automatic recording service.
+- ComfyUI workflow parsing service.
+- Dedicated automatic recording control panel.
+- Unit tests for automatic recording and workflow parsing.
+
+#### Development Environment
+
+- Node.js 24 LTS support.
+- Dedicated `.nvmrc` configuration.
+- Explicit Node.js version requirements.
+- Pinned pnpm 10.15.0 package manager version.
+
+### Changed
+
+#### Project Architecture
+
+- Separated backend and frontend source code into dedicated directories.
+- Relocated Python application modules, services, routers, schemas and tests to `backend/`.
+- Relocated Alembic configuration and database migrations to `backend/`.
+- Preserved persistent SQLite data at the project root.
+- Updated database path resolution for the new project structure.
+- Preserved the existing database schema and migration history.
+
+#### Frontend
+
+- Migrated Node.js TypeScript definitions to version 24.
+- Replaced the deprecated `lucide-vue-next` package with `@lucide/vue` 1.96.0.
+- Updated icon imports across all affected Vue components.
+- Updated the frontend dependency lockfile.
+
+#### Documentation
+
+- Updated backend and frontend installation instructions.
+- Updated application startup commands.
+- Updated database migration instructions.
+- Updated project structure documentation.
+- Updated backend testing and frontend build instructions.
+- Updated the application and API version to 0.4.0.
+
+### Validation
+
+- Full backend unit test suite passed (55/55 tests).
+- 17 automatic benchmark recording tests passed.
+- 17 ComfyUI monitoring tests passed.
+- 7 MangoHud parser tests passed.
+- 14 ComfyUI workflow parser tests passed.
+- Python dependency consistency verified.
+- SQLite database migration revision matches Alembic HEAD.
+- Frontend dependency installation validated with frozen lockfile.
+- TypeScript compilation passed.
+- Production build completed successfully in 284 ms.
+- Production JavaScript bundle: 366.27 kB (124.33 kB gzip).
+- Git diff whitespace validation passed.
+- Automatic benchmark recording validated with a real ComfyUI generation.
+- Frontend functional validation passed.
+- OBS integration validated after project restructuring.
 
 ## [0.3.1] - 2026-12-01
 
