@@ -7,6 +7,8 @@ import httpx
 
 from schemas.comfyui import ComfyUIStatus
 
+from services.auto_recorder import AutomaticBenchmarkRecorder
+
 
 logger = logging.getLogger(__name__)
 
@@ -17,11 +19,12 @@ class ComfyUIMonitor:
         base_url: str = "http://127.0.0.1:8188",
         poll_interval: float = 0.5,
         history_timeout: float = 10.0,
+        auto_recorder: AutomaticBenchmarkRecorder | None = None,
     ):
         self.base_url = base_url
         self.poll_interval = poll_interval
         self.history_timeout = history_timeout
-        
+        self.auto_recorder = auto_recorder
         self.state = ComfyUIStatus()
 
         self._active_prompt_id: str | None = None
@@ -198,6 +201,12 @@ class ComfyUIMonitor:
                     prompt_id,
                     history[prompt_id],
                 )
+
+                if self.auto_recorder is not None:
+                    await self.auto_recorder.finish(
+                        prompt_id,
+                        self.get_status(),
+                    )
             else:
                 now = time.monotonic()
 
@@ -208,6 +217,12 @@ class ComfyUIMonitor:
 
                 if waiting >= self.history_timeout:
                     self._interrupt_missing_history()
+
+                    if self.auto_recorder is not None:
+                        await self.auto_recorder.finish(
+                            prompt_id,
+                            self.get_status(),
+                        )
 
                 else:
                     self.state.connected = True
@@ -220,6 +235,14 @@ class ComfyUIMonitor:
         if running_id is not None:
             if running_id != self._active_prompt_id:
                 self._start_generation(running_id)
+
+                if self.auto_recorder is not None:
+                    workflow = running[0][2]
+
+                    await self.auto_recorder.start(
+                        running_id,
+                        workflow,
+                    )
 
         else:
             # Detect short generations missed between polls.
@@ -262,6 +285,15 @@ class ComfyUIMonitor:
                         connected=False,
                         status="offline",
                     )
+
+                    if (
+                        self.auto_recorder is not None
+                        and self.auto_recorder.active_prompt_id is not None
+                    ):
+                        await self.auto_recorder.finish(
+                            self.auto_recorder.active_prompt_id,
+                            self.get_status(),
+                        )
 
                     self._active_prompt_id = None
                     self._started_monotonic = None
