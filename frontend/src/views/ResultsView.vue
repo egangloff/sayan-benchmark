@@ -15,7 +15,7 @@ import {
   Database,
   Plus,
   X,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 import { benchmarkApi } from '../services/api'
 

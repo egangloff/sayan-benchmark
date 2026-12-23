@@ -17,7 +17,7 @@ import {
   AlertCircle,
   RefreshCw,
   RotateCcw,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 import { useAutoRecordStore } from '../stores/autoRecord'
 

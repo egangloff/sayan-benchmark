@@ -5,7 +5,7 @@ import {
   MemoryStick,
   Server,
   Terminal,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 import type { Workstation } from '../types/workstation'
 

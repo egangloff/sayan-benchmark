@@ -12,7 +12,7 @@ import {
   Trash2,
   Timer,
   Database,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 import { useGamingStore } from '../stores/gaming'
 
