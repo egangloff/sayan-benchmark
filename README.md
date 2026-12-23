@@ -134,8 +134,8 @@ SAYAN Benchmark combines real-time hardware telemetry, persistent benchmark sess
 - Linux workstation
 - NVIDIA GPU with compatible drivers and NVML support
 - Python 3.11 or later
-- Node.js compatible with the project's Vite version
-- pnpm
+- Node.js 24 LTS
+- pnpm 10.15.0
 
 The application is developed and tested on Ubuntu 24.04 LTS.
 
@@ -156,23 +156,33 @@ From the project root:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+
+cd backend
 pip install -r requirements.txt
 ```
 
-Initialize or update the database:
+Back up existing benchmark data before applying database migrations.
+
+Initialize or update the database from the `backend/` directory:
 
 ```bash
 alembic upgrade head
 ```
 
-Back up existing benchmark data before applying database migrations.
+The SQLite database and local backups remain stored at the project root, independently of the backend source code.
 
 ### Frontend
 
+From the project root, with NVM and pnpm already installed:
+
 ```bash
 cd frontend
-pnpm install
+nvm install
+nvm use
+pnpm install --frozen-lockfile
 ```
+
+The required Node.js version is defined in `.nvmrc`, and the pnpm version is declared in `package.json`.
 
 ## Usage
 
@@ -182,6 +192,7 @@ From the project root:
 
 ```bash
 source .venv/bin/activate
+cd backend
 python main.py
 ```
 
@@ -198,8 +209,9 @@ Start the backend and frontend in separate terminals.
 ```bash
 cd ~/www/sayan-benchmark
 source .venv/bin/activate
+cd backend
 
-uvicorn api:app \
+python -m uvicorn api:app \
   --host 127.0.0.1 \
   --port 8005 \
   --reload
@@ -209,6 +221,7 @@ uvicorn api:app \
 
 ```bash
 cd ~/www/sayan-benchmark/frontend
+nvm use
 pnpm dev
 ```
 
@@ -475,42 +488,63 @@ ComfyUI monitoring state is currently maintained in memory.
 
 ## Project Structure
 
+SAYAN Benchmark separates its Python backend and Vue frontend into independent directories while keeping persistent application data at the project root.
+
 ```text
 sayan-benchmark/
-├── api.py
-├── main.py
-├── dashboard.py
-├── requirements.txt
-├── alembic.ini
-├── README.md
-├── CHANGELOG.md
+├── backend/
+│   ├── api.py
+│   ├── main.py
+│   ├── dashboard.py
+│   ├── requirements.txt
+│   ├── alembic.ini
+│   ├── benchmarks/
+│   ├── database/
+│   │   ├── connection.py
+│   │   └── models.py
+│   ├── migrations/
+│   ├── monitors/
+│   │   ├── gpu.py
+│   │   ├── cpu.py
+│   │   └── memory.py
+│   ├── routers/
+│   │   ├── benchmark.py
+│   │   ├── workstation.py
+│   │   ├── gaming.py
+│   │   └── comfyui.py
+│   ├── schemas/
+│   │   ├── benchmark.py
+│   │   ├── gaming.py
+│   │   └── comfyui.py
+│   ├── services/
+│   │   ├── auto_recorder.py
+│   │   ├── benchmark.py
+│   │   ├── comfyui.py
+│   │   ├── export.py
+│   │   ├── gaming.py
+│   │   ├── hardware.py
+│   │   ├── mangohud_parser.py
+│   │   ├── recorder.py
+│   │   └── workflow_parser.py
+│   └── tests/
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── router/
+│   │   ├── services/
+│   │   ├── stores/
+│   │   ├── types/
+│   │   ├── views/
+│   │   ├── App.vue
+│   │   └── main.ts
+│   ├── .nvmrc
+│   ├── vite.config.ts
+│   ├── package.json
+│   └── pnpm-lock.yaml
 ├── data/
-├── database/
-│   ├── connection.py
-│   └── models.py
-├── migrations/
-├── monitors/
-│   ├── gpu.py
-│   ├── cpu.py
-│   └── memory.py
-├── routers/
-│   ├── benchmark.py
-│   ├── workstation.py
-│   ├── gaming.py
-│   └── comfyui.py
-├── schemas/
-│   ├── benchmark.py
-│   ├── gaming.py
-│   └── comfyui.py
-├── services/
-│   ├── benchmark.py
-│   ├── recorder.py
-│   ├── hardware.py
-│   ├── export.py
-│   ├── gaming.py
-│   ├── mangohud_parser.py
-│   └── comfyui.py
-├── tests/
+├── backups/
+├── results/
 ├── docs/
 │   ├── installation.md
 │   ├── user-guide.md
@@ -519,19 +553,24 @@ sayan-benchmark/
 │   ├── gaming.md
 │   ├── obs-integration.md
 │   └── comfyui-integration.md
-└── frontend/
-    ├── src/
-    │   ├── components/
-    │   ├── router/
-    │   ├── services/
-    │   ├── stores/
-    │   ├── types/
-    │   ├── views/
-    │   ├── App.vue
-    │   └── main.ts
-    ├── vite.config.ts
-    └── package.json
+├── .gitignore
+├── README.md
+├── CHANGELOG.md
+└── LICENSE
 ```
+
+### Directory Responsibilities
+
+| Directory | Responsibility |
+|---|---|
+| `backend/` | FastAPI, hardware monitoring, benchmark recording and database management |
+| `frontend/` | Vue application, dashboards, charts and OBS overlays |
+| `data/` | Persistent local SQLite database |
+| `backups/` | Local database backups |
+| `results/` | Local benchmark output files |
+| `docs/` | Project documentation |
+
+Local application data, generated files and development environments are excluded from version control.
 
 ## Reference Workstation
 
@@ -556,13 +595,17 @@ From the project root:
 
 ```bash
 source .venv/bin/activate
+cd backend
 python -m unittest discover -s tests -v
 ```
 
 ### Frontend Build
 
+From the project root:
+
 ```bash
 cd frontend
+nvm use
 pnpm build
 ```
 
