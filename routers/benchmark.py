@@ -192,15 +192,27 @@ async def stop_benchmark(
     request: Request,
 ):
     recorder = request.app.state.recorder
+    auto_recorder = request.app.state.auto_recorder
 
-    try:
-        return await recorder.stop(benchmark_id)
+    async with auto_recorder.lock:
 
-    except LookupError as exc:
-        raise HTTPException(404, str(exc)) from exc
+        if auto_recorder.active_benchmark_id == benchmark_id:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Automatic benchmarks are "
+                    "managed by ComfyUI"
+                ),
+            )
 
-    except ValueError as exc:
-        raise HTTPException(409, str(exc)) from exc
+        try:
+            return await recorder.stop(benchmark_id)
+
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
+
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
 
 
 @router.get(

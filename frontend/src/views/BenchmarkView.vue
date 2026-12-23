@@ -14,9 +14,11 @@ import {
   Zap,
   WifiOff,
   RefreshCw,
+  Workflow,
 } from 'lucide-vue-next'
 
 import MetricCard from '../components/MetricCard.vue'
+import AutoRecordPanel from '../components/AutoRecordPanel.vue'
 
 import { useMonitoringStore } from '../stores/monitoring'
 import { useBenchmarkStore } from '../stores/benchmark'
@@ -37,11 +39,14 @@ const {
   connectionError,
   error,
   formattedElapsed,
+  isAutomatic,
   canStart,
   canStop,
 } = storeToRefs(benchmark)
 
 const validationError = ref<string | null>(null)
+
+const sessionMode = ref<'manual' | 'automatic'>('manual')
 
 const form = reactive({
   name: '',
@@ -100,6 +105,8 @@ async function start() {
 }
 
 async function stop() {
+  if (isAutomatic.value) return
+
   const result = await benchmark.stopBenchmark()
 
   if (result) {
@@ -119,9 +126,9 @@ const inputClass =
 
 <template>
   <section class="flex h-full min-h-0 flex-col gap-4">
-    
+
     <!-- Page title -->
-    <div class="flex items-center justify-between">
+    <div class="flex shrink-0 items-center justify-between">
       <div>
         <h2 class="text-2xl font-semibold">
           Benchmark Session
@@ -136,186 +143,264 @@ const inputClass =
         class="rounded-full px-4 py-2 text-xs
                font-semibold uppercase tracking-wider"
         :class="
-            connectionError
-                ? 'bg-amber-500/10 text-amber-400'
-                : recording
-                ? 'bg-red-500/10 text-red-400'
-                : 'bg-slate-800 text-slate-400'
-            "
+          connectionError
+            ? 'bg-amber-500/10 text-amber-400'
+            : recording
+              ? 'bg-red-500/10 text-red-400'
+              : 'bg-slate-800 text-slate-400'
+        "
       >
         {{
           connectionError
             ? 'Disconnected'
             : !synchronized
-            ? 'Connecting'
-            : recording
+              ? 'Connecting'
+              : recording
                 ? 'Recording'
                 : 'Ready'
         }}
       </span>
     </div>
 
+    <!-- Connection error -->
     <div
-        v-if="connectionError"
-        class="flex shrink-0 items-center gap-3 rounded-lg
-                border border-amber-500/30 bg-amber-500/10
-                p-4 text-sm text-amber-400"
-        >
-        <WifiOff :size="20" class="shrink-0" />
+      v-if="connectionError"
+      class="flex shrink-0 items-center gap-3 rounded-lg
+             border border-amber-500/30 bg-amber-500/10
+             p-4 text-sm text-amber-400"
+    >
+      <WifiOff :size="20" class="shrink-0" />
 
-        <div class="flex-1">
-            <p class="font-semibold">
-            Backend unavailable
-            </p>
+      <div class="flex-1">
+        <p class="font-semibold">
+          Backend unavailable
+        </p>
 
-            <p class="mt-1">
-            {{ connectionError }}
-            </p>
-        </div>
+        <p class="mt-1">
+          {{ connectionError }}
+        </p>
+      </div>
 
-        <RefreshCw :size="18" class="animate-spin" />
-        </div>
-
-        <div
-        v-else-if="error || validationError"
-        class="shrink-0 rounded-lg border border-red-500/30
-                bg-red-500/10 p-4 text-sm text-red-400"
-        >
-        {{ validationError || error }}
+      <RefreshCw :size="18" class="animate-spin" />
     </div>
 
-    <div class="grid min-h-0 flex-1 grid-cols-2 grid-rows-1 gap-4">
-        
-      <!-- Configuration -->
-      <form
-        class="flex min-h-0 min-w-0 flex-col gap-3
-                overflow-hidden rounded-xl border
-                border-slate-800 bg-[#131c29] p-4"
-        @submit.prevent="start"
-        >
-        <h3 class="shrink-0 text-lg font-semibold">
-          Session Configuration
-        </h3>
+    <!-- Operation and validation errors -->
+    <div
+      v-else-if="error || validationError"
+      class="shrink-0 rounded-lg border border-red-500/30
+             bg-red-500/10 p-4 text-sm text-red-400"
+    >
+      {{ validationError || error }}
+    </div>
 
-        <fieldset
-            class="flex min-h-0 min-w-0 flex-1 flex-col
-                    gap-3 overflow-y-auto pr-2"
-            :disabled="
-                recording || loading || !!pendingBenchmark
+    <!-- Main layout -->
+    <div
+      class="grid min-h-0 flex-1 grid-cols-2
+             grid-rows-1 gap-4"
+    >
+
+      <!-- Configuration panel -->
+      <div
+        class="flex min-h-0 min-w-0 flex-col gap-4
+               overflow-hidden rounded-xl border
+               border-slate-800 bg-[#131c29] p-4"
+      >
+
+        <!-- Session mode -->
+        <div
+          class="grid shrink-0 grid-cols-2 gap-1
+                 rounded-lg bg-[#0b1018] p-1"
+        >
+          <button
+            type="button"
+            class="flex items-center justify-center gap-2
+                   rounded-md px-4 py-2 text-sm
+                   font-medium transition-colors"
+            :class="
+              sessionMode === 'manual'
+                ? 'bg-slate-700 text-slate-100'
+                : 'text-slate-400 hover:text-slate-100'
             "
-            >
-          <label class="flex shrink-0 flex-col gap-1">
-            <span class="text-sm text-slate-400">
-              Benchmark Name
-            </span>
+            @click="sessionMode = 'manual'"
+          >
+            <Play :size="16" />
+            Manual
+          </button>
 
-            <input
-              v-model="form.name"
-              :class="inputClass"
-              placeholder="Wan 2.2 — RTX 5090"
-              maxlength="200"
-              required
-            />
-          </label>
+          <button
+            type="button"
+            class="flex items-center justify-center gap-2
+                   rounded-md px-4 py-2 text-sm
+                   font-medium transition-colors"
+            :class="
+              sessionMode === 'automatic'
+                ? 'bg-slate-700 text-slate-100'
+                : 'text-slate-400 hover:text-slate-100'
+            "
+            @click="sessionMode = 'automatic'"
+          >
+            <Workflow :size="16" />
+            Automatic
+          </button>
+        </div>
 
-          <label class="flex shrink-0 flex-col gap-1">
-            <span class="text-sm text-slate-400">
-              AI Model
-            </span>
-
-            <input
-              v-model="form.model"
-              :class="inputClass"
-              placeholder="Wan 2.2 14B FP8"
-              maxlength="100"
-              required
-            />
-          </label>
-
-          <label class="flex shrink-0 flex-col gap-1">
-            <span class="text-sm text-slate-400">
-              Task
-            </span>
-
-            <input
-              v-model="form.task"
-              :class="inputClass"
-              placeholder="Image to Video"
-              maxlength="100"
-              required
-            />
-          </label>
-
-          <label class="flex shrink-0 flex-col gap-1">
-            <span class="text-sm text-slate-400">
-              Parameters (JSON)
-            </span>
-
-            <textarea
-              v-model="form.parameters"
-              :class="inputClass"
-              class="resize-none font-mono"
-              rows="3"
-              spellcheck="false"
-            />
-          </label>
-
-          <label class="flex shrink-0 flex-col gap-1">
-            <span class="text-sm text-slate-400">
-              Notes
-            </span>
-
-            <textarea
-              v-model="form.notes"
-              :class="inputClass"
-              class="resize-none"
-              rows="2"
-              placeholder="Additional benchmark information..."
-            />
-          </label>
-        </fieldset>
-
-        <button
-          type="submit"
-          :disabled="!canStart"
-          class="flex items-center justify-center gap-2
-                 rounded-lg bg-green-600 px-5 py-4
-                 font-semibold transition-colors
-                 hover:bg-green-500
-                 disabled:cursor-not-allowed
-                 disabled:opacity-40"
+        <!-- Manual configuration -->
+        <form
+          v-show="sessionMode === 'manual'"
+          class="flex min-h-0 min-w-0 flex-1
+                 flex-col gap-3 overflow-hidden"
+          @submit.prevent="start"
         >
-          <Play :size="20" />
+          <h3 class="shrink-0 text-lg font-semibold">
+            Session Configuration
+          </h3>
 
-          {{
-            loading
-              ? 'Please wait...'
-              : pendingBenchmark
-                ? 'Retry Start'
-                : 'Start Benchmark'
-          }}
-        </button>
-      </form>
+          <fieldset
+            class="flex min-h-0 min-w-0 flex-1 flex-col
+                   gap-3 overflow-y-auto pr-2"
+            :disabled="
+              recording || loading || !!pendingBenchmark
+            "
+          >
 
-      <!-- Recording -->
-     <div
+            <!-- Benchmark name -->
+            <label class="flex shrink-0 flex-col gap-1">
+              <span class="text-sm text-slate-400">
+                Benchmark Name
+              </span>
+
+              <input
+                v-model="form.name"
+                :class="inputClass"
+                placeholder="Wan 2.2 — RTX 5090"
+                maxlength="200"
+                required
+              />
+            </label>
+
+            <!-- Model -->
+            <label class="flex shrink-0 flex-col gap-1">
+              <span class="text-sm text-slate-400">
+                AI Model
+              </span>
+
+              <input
+                v-model="form.model"
+                :class="inputClass"
+                placeholder="Wan 2.2 14B FP8"
+                maxlength="100"
+                required
+              />
+            </label>
+
+            <!-- Task -->
+            <label class="flex shrink-0 flex-col gap-1">
+              <span class="text-sm text-slate-400">
+                Task
+              </span>
+
+              <input
+                v-model="form.task"
+                :class="inputClass"
+                placeholder="Image to Video"
+                maxlength="100"
+                required
+              />
+            </label>
+
+            <!-- Parameters -->
+            <label class="flex shrink-0 flex-col gap-1">
+              <span class="text-sm text-slate-400">
+                Parameters (JSON)
+              </span>
+
+              <textarea
+                v-model="form.parameters"
+                :class="inputClass"
+                class="resize-none font-mono"
+                rows="3"
+                spellcheck="false"
+              />
+            </label>
+
+            <!-- Notes -->
+            <label class="flex shrink-0 flex-col gap-1">
+              <span class="text-sm text-slate-400">
+                Notes
+              </span>
+
+              <textarea
+                v-model="form.notes"
+                :class="inputClass"
+                class="resize-none"
+                rows="2"
+                placeholder="Additional benchmark information..."
+              />
+            </label>
+
+          </fieldset>
+
+          <!-- Start manual benchmark -->
+          <button
+            type="submit"
+            :disabled="!canStart"
+            class="flex shrink-0 items-center justify-center
+                   gap-2 rounded-lg bg-green-600 px-5 py-4
+                   font-semibold transition-colors
+                   hover:bg-green-500
+                   disabled:cursor-not-allowed
+                   disabled:opacity-40"
+          >
+            <Play :size="20" />
+
+            {{
+              loading
+                ? 'Please wait...'
+                : pendingBenchmark
+                  ? 'Retry Start'
+                  : 'Start Benchmark'
+            }}
+          </button>
+        </form>
+
+        <!-- Automatic configuration -->
+        <AutoRecordPanel
+          v-show="sessionMode === 'automatic'"
+        />
+
+      </div>
+
+      <!-- Recording panel -->
+      <div
         class="flex min-h-0 min-w-0 flex-col gap-3
-                overflow-hidden rounded-xl border
-                border-slate-800 bg-[#131c29] p-4"
-        >
+               overflow-hidden rounded-xl border
+               border-slate-800 bg-[#131c29] p-4"
+      >
+
+        <!-- Recording title -->
         <div class="flex shrink-0 items-center gap-2">
           <Timer :size="20" class="text-sky-400" />
 
           <h3 class="text-lg font-semibold">
             Recording Session
           </h3>
+
+          <span
+            v-if="recording && isAutomatic"
+            class="ml-auto flex items-center gap-1
+                   rounded-md bg-sky-500/10 px-2 py-1
+                   text-xs font-medium text-sky-400"
+          >
+            <Workflow :size="14" />
+            Automatic
+          </span>
         </div>
 
         <!-- Timer -->
-       <div
-            class="flex shrink-0 flex-col items-center gap-2
-                    rounded-xl bg-[#0b1018] py-4"
-            >
+        <div
+          class="flex shrink-0 flex-col items-center gap-2
+                 rounded-xl bg-[#0b1018] py-2"
+        >
           <span
             class="text-xs uppercase tracking-widest
                    text-slate-500"
@@ -324,12 +409,13 @@ const inputClass =
           </span>
 
           <span
-            class="font-mono text-5xl font-bold
+            class="font-mono text-4xl font-bold
                    tabular-nums text-sky-400"
           >
             {{ formattedElapsed }}
           </span>
 
+          <!-- Recording indicator -->
           <div
             v-if="recording"
             class="flex items-center gap-2 text-red-400"
@@ -340,29 +426,39 @@ const inputClass =
             />
 
             <span class="text-sm font-medium">
-              Recording
+              {{
+                isAutomatic
+                  ? 'Automatic Recording'
+                  : 'Recording'
+              }}
             </span>
           </div>
 
-          <span v-else class="text-sm text-slate-500">
+          <span
+            v-else
+            class="text-sm text-slate-500"
+          >
             Waiting to start
           </span>
 
+          <!-- Active benchmark name -->
           <span
             v-if="activeBenchmark"
-            class="text-sm text-slate-400"
+            class="max-w-full break-all px-3
+                   text-center text-sm text-slate-400"
           >
             {{ activeBenchmark.name }}
           </span>
         </div>
 
-        <!-- Live metrics -->
+        <!-- Live hardware metrics -->
         <div
           v-if="metrics"
-            class="grid min-h-0 flex-1 auto-rows-min
-            grid-cols-2 gap-3 overflow-y-auto"
+          class="grid min-h-0 flex-1 grid-cols-2
+            auto-rows-min gap-2 overflow-y-auto"
         >
           <MetricCard
+            compact
             label="GPU Load"
             :value="metrics.gpu.utilization"
             unit="%"
@@ -372,6 +468,7 @@ const inputClass =
           />
 
           <MetricCard
+            compact
             label="VRAM Usage"
             :value="metrics.gpu.memory_used.toFixed(2)"
             unit="GiB"
@@ -384,6 +481,7 @@ const inputClass =
           />
 
           <MetricCard
+            compact
             label="Temperature"
             :value="metrics.gpu.temperature"
             unit="°C"
@@ -393,6 +491,7 @@ const inputClass =
           />
 
           <MetricCard
+            compact
             label="Power Draw"
             :value="metrics.gpu.power.toFixed(1)"
             unit="W"
@@ -405,20 +504,41 @@ const inputClass =
           />
         </div>
 
+        <!-- Automatic recording information -->
+        <div
+          v-if="recording && isAutomatic"
+          class="shrink-0 rounded-lg border
+                 border-sky-500/20 bg-sky-500/5
+                 p-3 text-center text-xs text-sky-400"
+        >
+          This benchmark will stop automatically when
+          the ComfyUI generation finishes.
+        </div>
+
+        <!-- Stop benchmark -->
         <button
           type="button"
-          :disabled="!canStop"
-          class="mt-auto flex shrink-0 items-center justify-center
-            gap-2 rounded-lg bg-red-600 px-5 py-3
-            font-semibold transition-colors
-            hover:bg-red-500
-            disabled:cursor-not-allowed
-            disabled:opacity-40"
+          :disabled="!canStop || isAutomatic"
+          class="mt-auto flex shrink-0 items-center
+                justify-center gap-2 rounded-lg
+                px-5 py-3 font-semibold transition-colors
+                disabled:cursor-not-allowed
+                disabled:opacity-40"
+          :class="
+            !canStop || isAutomatic
+              ? 'bg-slate-800 text-slate-500'
+              : 'bg-red-600 hover:bg-red-500 text-white'
+          "
           @click="stop"
         >
-          <Square :size="20" />
+          <Workflow v-if="isAutomatic" :size="20" />
+          <Square v-else :size="20" />
 
-          Stop Benchmark
+          {{
+            isAutomatic
+              ? 'Managed by ComfyUI'
+              : 'Stop Benchmark'
+          }}
         </button>
 
       </div>

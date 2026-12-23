@@ -19,6 +19,8 @@ from services.comfyui import ComfyUIMonitor
 
 from database.connection import engine
 
+from services.auto_recorder import AutomaticBenchmarkRecorder
+
 
 async def collect_metrics(app):
     while True:
@@ -47,7 +49,15 @@ async def lifespan(app: FastAPI):
     app.state.metrics = {}
 
     app.state.recorder = BenchmarkRecorder()
-    app.state.comfyui = ComfyUIMonitor()
+
+    app.state.auto_recorder = AutomaticBenchmarkRecorder(
+        recorder=app.state.recorder,
+        metrics_provider=lambda: app.state.metrics,
+    )
+
+    app.state.comfyui = ComfyUIMonitor(
+        auto_recorder=app.state.auto_recorder,
+    )
 
     await app.state.recorder.recover()
 

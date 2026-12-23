@@ -12,6 +12,7 @@ from database.models import (
     BenchmarkSample,
     BenchmarkResult,
 )
+from typing import Literal
 
 
 def utc_now():
@@ -127,7 +128,16 @@ class BenchmarkRecorder:
                 db.add(sample)
                 await db.commit()
 
-    async def stop(self, benchmark_id: str):
+    
+    async def stop(
+        self,
+        benchmark_id: str,
+        status: Literal[
+            "completed",
+            "failed",
+            "interrupted",
+        ] = "completed",
+    ):
         async with self.lock:
 
             if self.active_id != benchmark_id:
@@ -168,7 +178,9 @@ class BenchmarkRecorder:
                     db.add(result)
 
                 benchmark.status = (
-                    "completed" if samples else "failed"
+                    "failed"
+                    if status == "completed" and not samples
+                    else status
                 )
 
                 benchmark.finished_at = utc_now()
@@ -180,6 +192,7 @@ class BenchmarkRecorder:
                 self.started_monotonic = None
 
                 return benchmark
+
 
     @staticmethod
     def calculate_results(

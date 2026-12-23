@@ -26,3 +26,23 @@ export interface ComfyUIStatus {
 
   error: string | null
 }
+
+export type NamingStrategy = 'automatic' | 'custom'
+
+export interface AutoRecordConfig {
+  enabled: boolean
+  naming_strategy: NamingStrategy
+  prefix: string
+}
+
+export interface AutoRecordStatus {
+  config: AutoRecordConfig
+
+  recording: boolean
+
+  benchmark_id: string | null
+  prompt_id: string | null
+
+  run_count: number
+  last_error: string | null
+}

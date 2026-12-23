@@ -42,6 +42,10 @@ export const useBenchmarkStore = defineStore(
         .join(':')
     })
 
+    const isAutomatic = computed(() =>
+      activeBenchmark.value?.parameters?.automatic === true,
+    )
+    
     const canStart = computed(() =>
       synchronized.value &&
       !recording.value &&
@@ -53,6 +57,7 @@ export const useBenchmarkStore = defineStore(
       synchronized.value &&
       recording.value &&
       !!activeBenchmark.value &&
+      !isAutomatic.value &&
       !loading.value &&
       !syncing.value,
     )
@@ -250,6 +255,7 @@ export const useBenchmarkStore = defineStore(
       operationError,
       error,
       formattedElapsed,
+      isAutomatic,
       canStart,
       canStop,
       clearError,
